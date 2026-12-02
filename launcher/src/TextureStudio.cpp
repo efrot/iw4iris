@@ -151,6 +151,22 @@ namespace iris::launcher::texture_studio
 
     // A preview texture, made on the UI thread (the device is not shared
     // with the worker threads) for one image (key) in one view.
+    // Textures given up during a frame. The frame's draw list may still
+    // use them, so they are released at the start of the next frame
+    // (ReleaseRetired), after that frame was rendered.
+    std::vector<IDirect3DTexture9*>& Retired()
+    {
+      static std::vector<IDirect3DTexture9*> retired;
+      return retired;
+    }
+
+    void ReleaseRetired()
+    {
+      for (auto* texture : Retired())
+        texture->Release();
+      Retired().clear();
+    }
+
     struct Preview
     {
       IDirect3DTexture9* texture = nullptr;
@@ -160,7 +176,7 @@ namespace iris::launcher::texture_studio
       void Release()
       {
         if (texture)
-          texture->Release();
+          Retired().push_back(texture);
         texture = nullptr;
         key = 0;
       }
@@ -653,7 +669,7 @@ namespace iris::launcher::texture_studio
       if (!loaded.header)
         return;
       const auto& h = *loaded.header;
-      std::string kind = h.IsCubemap() ? "cube map (6 faces, face 1 shown)" : "flat";
+      std::string kind = h.IsCubemap() ? "cube map (6 faces, face 1 shown)" : "2D";
       if (!h.HasMipmaps())
         kind += ", no mip levels";
       ImGui::TextDisabled("Size");
@@ -745,11 +761,16 @@ namespace iris::launcher::texture_studio
     return written;
   }
 
-  void Shutdown() { ReleasePreviews(); }
+  void Shutdown()
+  {
+    ReleasePreviews();
+    ReleaseRetired();
+  }
 
   void Draw(const Context& ctx)
   {
     auto& p = Page();
+    ReleaseRetired();  // what the previous frame drew is on screen by now
     ImGui::TextColored(kAccent, "Textures");
     ImGui::SameLine();
     ImGui::TextDisabled("Replace any texture of the game with your own picture, for IW4Iris only.");
