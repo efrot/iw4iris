@@ -24,6 +24,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Environment.hpp"
+#include "TextureStudio.hpp"
 #include "Updater.hpp"
 
 #include <iris/diagnostics.hpp>
@@ -86,6 +87,25 @@ namespace
       if ((wParam & 0xfff0) == SC_KEYMENU)
         return 0;
       break;
+    case WM_DROPFILES:
+    {
+      // A picture dropped onto the window: the replacement of the texture
+      // selected in Texture Studio.
+      const auto drop = reinterpret_cast<HDROP>(wParam);
+      std::vector<std::filesystem::path> files;
+      const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+      for (UINT i = 0; i < count; ++i)
+      {
+        const UINT length = DragQueryFileW(drop, i, nullptr, 0);
+        std::wstring file(length + 1, L'_');
+        DragQueryFileW(drop, i, file.data(), length + 1);
+        file.resize(length);
+        files.emplace_back(file);
+      }
+      DragFinish(drop);
+      texture_studio::DropFiles(files);
+      return 0;
+    }
     case WM_DESTROY:
       PostQuitMessage(0);
       return 0;
@@ -95,6 +115,18 @@ namespace
 
   // ------------------------------------------------------------ state
 
+  enum Page : int
+  {
+    kHome,
+    kProjects,
+    kTextures,
+    kSetup,
+    kFfmpeg,
+    kLogs,
+    kDiagnostics,
+    kAbout,
+  };
+
   struct State
   {
     std::vector<fs::path> detected;
@@ -103,7 +135,7 @@ namespace
     bool copySettings = true;
     std::string ffmpeg;
     bool ffmpegConsent = false;
-    int page = 0;
+    int page = kHome;
     std::mutex logMutex;
     std::deque<std::string> log;
     bool busy = false;
@@ -420,6 +452,7 @@ namespace
         else
           ffmpeg = FindFfmpeg(o.environmentFolder);
         WriteEditorSettings(o.environmentFolder, ffmpeg, demos, &error);
+        texture_studio::ReapplyOverrides(o.environmentFolder, Log);
         state.status = "Ready. Your normal IW4x installation was not changed.";
         if (state.launchAfterSetup)
         {
@@ -532,7 +565,7 @@ namespace
       for (const auto& m : h.gameMissing)
         ImGui::BulletText("missing: %s", m.c_str());
       if (ImGui::Button("Choose the game folder", ImVec2(240, 36)))
-        state.page = 1;
+        state.page = kSetup;
     }
     else if (NeedsSetup(h))
     {
@@ -572,7 +605,11 @@ namespace
       OpenFolder(env / "iw4iris" / "recordings");
     ImGui::SameLine();
     if (ImGui::Button("Open projects"))
-      state.page = 3;
+      state.page = kProjects;
+    ImGui::SameLine();
+    if (ImGui::Button("Textures"))
+      state.page = kTextures;
+    ImGui::SetItemTooltip("Texture Studio: replace any texture of the game with your own picture, for IW4Iris only.");
     ImGui::SameLine();
     if (ImGui::Button("Repair"))
     {
@@ -583,7 +620,7 @@ namespace
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button("Diagnostics"))
-      state.page = 5;
+      state.page = kDiagnostics;
     ImGui::Spacing();
     if (!state.status.empty())
       ImGui::TextWrapped("%s", state.status.c_str());
@@ -680,6 +717,12 @@ namespace
             Narrow(stray.wstring()) + " is not used by IW4Iris",
             "Do not choose it in IW4x's Mods menu. You can delete that folder: the launcher installs the Director "
             "Mod into the cinematic environment by itself.");
+    }
+    if (h.envReady)
+    {
+      const int replaced = texture_studio::CountOverrides(Utf8Path(state.environmentFolder));
+      add("textures", "Texture replacements", "Studio", S::Ready,
+          replaced == 0 ? "none (Textures page)" : std::to_string(replaced) + " installed in userraw\\images");
     }
     if (h.ffmpeg)
       add("ffmpeg", "FFmpeg (MP4 / MOV / WebM export)", "Export", S::Ready, Narrow(h.ffmpeg->wstring()));
@@ -821,7 +864,7 @@ namespace
     if (ImGui::BeginPopupModal("uninstall", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
       ImGui::TextWrapped("Removes the cinematic environment's links and copies. The game folder is not touched.");
-      ImGui::Checkbox("Also delete projects, recordings and exports", &state.removeUserData);
+      ImGui::Checkbox("Also delete projects, recordings, exports and texture replacements", &state.removeUserData);
       if (ImGui::Button("Uninstall", ImVec2(120, 0)))
       {
         const auto env = Utf8Path(state.environmentFolder);
@@ -954,6 +997,24 @@ namespace
     ImGui::EndChild();
   }
 
+  void PageTextures()
+  {
+    texture_studio::Context context;
+    context.device = device;
+    context.gameFolder = state.gameFolder.empty() ? fs::path() : Utf8Path(state.gameFolder);
+    context.environment = Utf8Path(state.environmentFolder);
+    context.environmentReady = EnvironmentReady();
+    context.log = Log;
+    context.launch = [] {
+      std::string error;
+      if (LaunchGame(Utf8Path(state.environmentFolder), L"", &error))
+        Log("Started the cinematic build");
+      else
+        Log("Launch failed: " + error);
+    };
+    texture_studio::Draw(context);
+  }
+
   void PageAbout()
   {
     Header("About");
@@ -971,12 +1032,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   WNDCLASSEXW wc{sizeof(wc), CS_CLASSDC, WndProc, 0, 0, instance, nullptr, nullptr, nullptr, nullptr, L"IW4IrisLauncher", nullptr};
   RegisterClassExW(&wc);
-  HWND hwnd = CreateWindowW(wc.lpszClassName, L"IW4Iris Launcher", WS_OVERLAPPEDWINDOW, 100, 100, 980, 640, nullptr, nullptr, instance, nullptr);
+  CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);  // file dialogs
+  HWND hwnd = CreateWindowW(wc.lpszClassName, L"IW4Iris Launcher", WS_OVERLAPPEDWINDOW, 100, 100, 1180, 760, nullptr, nullptr, instance, nullptr);
   if (!CreateDevice(hwnd))
   {
     MessageBoxW(nullptr, L"Direct3D 9 is not available.", L"IW4Iris Launcher", MB_ICONERROR);
     return 1;
   }
+  DragAcceptFiles(hwnd, TRUE);
   ShowWindow(hwnd, SW_SHOWDEFAULT);
   UpdateWindow(hwnd);
 
@@ -1085,21 +1148,47 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     ImGui::TextColored(ImVec4(0.545f, 0.486f, 0.965f, 1.0f), "IW4Iris");
     ImGui::TextDisabled("Launcher");
     ImGui::Spacing();
-    const char* pages[] = {"Home", "Setup", "FFmpeg", "Projects", "Logs", "Diagnostics", "About"};
-    for (int i = 0; i < 7; ++i)
-      if (ImGui::Selectable(pages[i], state.page == i, 0, ImVec2(0, 28)))
-        state.page = i;
+    // Grouped: making films, the studio tools, settings, help.
+    struct NavItem
+    {
+      const char* group;
+      const char* label;
+      Page page;
+    };
+    const NavItem nav[] = {
+        {nullptr, "Home", kHome},
+        {nullptr, "Projects", kProjects},
+        {"STUDIO", "Textures", kTextures},
+        {"SETTINGS", "Setup", kSetup},
+        {nullptr, "FFmpeg", kFfmpeg},
+        {"HELP", "Logs", kLogs},
+        {nullptr, "Diagnostics", kDiagnostics},
+        {nullptr, "About", kAbout},
+    };
+    for (const auto& item : nav)
+    {
+      if (item.group)
+      {
+        ImGui::Spacing();
+        ImGui::TextDisabled("%s", item.group);
+      }
+      if (ImGui::Selectable(item.label, state.page == item.page, 0, ImVec2(0, 26)))
+        state.page = item.page;
+    }
+    if (texture_studio::HasDroppedFiles())
+      state.page = kTextures;
     ImGui::EndChild();
     ImGui::SameLine();
     ImGui::BeginChild("##page", ImVec2(0, 0), ImGuiChildFlags_None);
     switch (state.page)
     {
-    case 0: PageHome(); break;
-    case 1: PageSetup(); break;
-    case 2: PageFfmpeg(); break;
-    case 3: PageProjects(); break;
-    case 4: PageLogs(); break;
-    case 5: PageDiagnostics(); break;
+    case kHome: PageHome(); break;
+    case kProjects: PageProjects(); break;
+    case kTextures: PageTextures(); break;
+    case kSetup: PageSetup(); break;
+    case kFfmpeg: PageFfmpeg(); break;
+    case kLogs: PageLogs(); break;
+    case kDiagnostics: PageDiagnostics(); break;
     default: PageAbout(); break;
     }
     ImGui::EndChild();
@@ -1117,6 +1206,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
       ResetDevice();
   }
 
+  texture_studio::Shutdown();
   ImGui_ImplDX9_Shutdown();
   ImGui_ImplWin32_Shutdown();
   ImGui::DestroyContext();

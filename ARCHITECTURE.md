@@ -174,6 +174,15 @@ installs the cinematic `iw4x.dll`, and records everything in
 `iw4iris-environment.json`. Uninstall removes only recorded entries that are
 still what was created, and never descends into a reparse point.
 
+**Texture Studio** (`TextureIndex.*`, portable and unit-tested;
+`TextureStudio.*`, the page) lists `images/*.iwi` in `main\*.iwd` in the
+engine's search order, decodes and encodes with `core`'s `iris::iwi`, and
+installs replacements as loose files in the environment's `userraw\images`,
+which IW4x registers after `main` and therefore searches first.
+`iw4iris\textures\overrides.json` lists them with their fitted pictures so
+setup can write them again. Workers decode and encode; Direct3D textures
+are created on the UI thread only. See docs/INTEGRATION_ARCHITECTURE.md.
+
 ## Source map
 
 ```
@@ -182,7 +191,7 @@ mods/iw4iris_director the Director Mod (GSC) and its mod.json
 engine/iw4x/src/      the IW4x component (copied to src/Components/Modules/IW4Iris)
 engine/iw4x/patches/  the IW4x source patch
 engine/iw4x/premake/  premake target for the editor libraries
-launcher/             the Windows launcher
+launcher/             the Windows launcher (setup, updates, Texture Studio)
 tests/                C++ unit tests (own runner), tests/python (Blender add-on)
 tools/                build / overlay / package scripts, Blender add-on, cross-build
 external/iw4x-client  pinned IW4x (submodule)

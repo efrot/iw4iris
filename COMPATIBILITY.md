@@ -138,3 +138,12 @@ Help > Diagnostics. Controls whose dvars are missing say so.
   fog or DoF on them) and are occluded only when the depth check passes.
 * Lights beyond the sun, render passes other than beauty, bone cameras and
   ReShade are not implemented (see FEATURE_MATRIX.md).
+
+## Game file formats (PC)
+
+IW4Iris reads the PC game's textures (`.iwi` in `main\*.iwd`, IWI version
+8 and 9) and writes replacements in the same format; the format and how it
+was verified are in [docs/PLATFORM_COMPATIBILITY.md](docs/PLATFORM_COMPATIBILITY.md).
+PS3 files (as used by IW4Studio) are a different format and are never
+loaded.
+

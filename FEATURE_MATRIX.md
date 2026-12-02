@@ -193,3 +193,19 @@ the game yet, whatever its state.
 | Third-party extensions | Planned | format documented (docs/EXTENSIONS.md); never enabled without explicit approval |
 | No administrator rights | Implemented | `asInvoker` manifest |
 | Automatic updates from GitHub Releases (HTTPS, SHA-256 checked, every file backed up and restored on failure); Setup > Updates | End-to-end verified | an older launcher updated itself to the published v0.6.0 and restarted (F-55); update logic unit-tested |
+
+## Asset studios (Studio 2.0)
+
+PC counterparts of IW4Studio's editors; the full list, including what is
+planned, is docs/IW4STUDIO_FEATURE_PARITY.md.
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| IWI reader: DXT1 / DXT3 / DXT5, RGBA, RGB, L, LA, A, cube maps | Unit-tested | layout rules verified on all 19,433 images of a real installation; 351 sampled textures decode and re-encode |
+| IWI writer: DXT1, DXT5, RGBA with mip levels and quality-level sizes | Unit-tested | a replacement of a real texture has the original's exact layout |
+| Texture index of `main\*.iwd` in the engine's search order | Unit-tested | 17,784 textures in 42 archives in 110 ms; order rule awaiting `fs_debug` in the game |
+| Texture Studio page: search, filters, preview views, zoom, pixel values | Windows-built | not looked at on screen yet |
+| Export PNG, replace with a picture, drop a picture, edit in a picture editor | Windows-built | replacement rules unit-tested |
+| Install into `userraw\images`, restore, re-apply after repair | Windows-built | game folder never written |
+| Replaced texture visible in a film set | Planned (next) | docs/TESTING.md, section 10 |
+

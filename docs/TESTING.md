@@ -6,7 +6,7 @@
 tools/run-tests.sh
 ```
 
-* `iw4iris_tests` — 115 test cases: math against id Tech 3's `AngleVectors`,
+* `iw4iris_tests` — 211 test cases (TEST_MATRIX.md lists them by area): math against id Tech 3's `AngleVectors`,
   curves, camera paths, lenses, timeline, time remapping, recording
   configuration and frame steps, project round trips / migrations / atomic
   saves, undo, rigs, shake, free camera, exporters, demo metadata and record
@@ -184,6 +184,29 @@ original look exactly. Record which dvars Diagnostics reports as missing.
    same time (Test E).
 7. Floating player name on an actor's head, actor walking: the name follows
    (Test D).
+
+### 10. Texture Studio
+
+1. Launcher → **Textures**. **Expect** "17,784 of 17,784 textures" (with
+   all map packs installed) within a second.
+2. Search `cheytac`, pick `weapon_cheytac_new_col`. **Expect** the
+   Intervention's skin, *From* `main\iw_…iwd`, DXT format, quality levels.
+3. Switch the views (alpha, red, green, blue) and zoom; hover for pixel
+   values. Export PNG and open it.
+4. **Edit in my picture editor**: paint something obvious (a bright
+   colour band), save. **Expect** the edit in the preview within a second,
+   marked *edited, not installed yet*. Click **Install into IW4Iris**.
+   **Expect** `<environment>\userraw\images\weapon_cheytac_new_col.iwi`
+   and an entry in `<environment>\iw4iris\textures\overrides.json`; the
+   game folder unchanged.
+5. In the console of the cinematic copy, `fs_debug 1` before loading the
+   map (or `+set fs_debug 1` on the command line). Create a cinematic on
+   Afghan with the **Sniper showcase**. **Expect** the log to show the
+   texture found in `userraw` and the actor's Intervention to carry the
+   painted band.
+6. **Restore original**, restart the set. **Expect** the original skin.
+7. Uninstall the environment keeping user data, set it up again. **Expect**
+   a replacement installed before the uninstall to be back.
 
 ### Extended (later releases)
 

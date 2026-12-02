@@ -2,6 +2,12 @@
 
 Each phase must build and test on its own. Status as of v0.3.0 (Creator Preview).
 
+## Studio 2.0 — asset studios
+
+The asset-editing track (IW4Studio's editors rebuilt for PC) has its own
+phases in [MASTER_PLAN.md](MASTER_PLAN.md). First slice: Texture Studio
+(implemented, unit-tested; in-game verification next).
+
 ## Phase 0 — research and feasibility · done
 
 RESEARCH.md, ARCHITECTURE.md, COMPATIBILITY.md, FEATURE_MATRIX.md, this

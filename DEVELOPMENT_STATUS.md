@@ -3,7 +3,9 @@
 Persistent notes so development can continue across sessions. Update this
 file with every significant change.
 
-_Last updated: 2026-11-27 — v0.6.1 (film sets use the standard game files
+_Last updated: 2026-12-02 — Studio 2.0 started (unreleased): IW4Studio
+analysed, Texture Studio in the launcher (see below). Before that:
+v0.6.1 (film sets use the standard game files
 unless a mod is chosen, and record no demos of themselves; 0.6.0:
 automatic updates from GitHub Releases; 0.5.1: film sets load again,
 editor UX found while testing in the game). Audit findings and their verification state:
@@ -11,6 +13,22 @@ editor UX found while testing in the game). Audit findings and their verificatio
 [docs/COMPETITIVE.md](docs/COMPETITIVE.md)._
 
 ### Handoff (read first)
+
+* **Studio 2.0 (2026-12-02, unreleased):** the plan is MASTER_PLAN.md.
+  IW4Studio (PS3 only; MIT) was cloned next to this repository, built and
+  tested (docs/IW4STUDIO_ANALYSIS.md); nothing of it is copied. Phase 3,
+  the first vertical slice, is **Texture Studio** in the launcher:
+  `core/src/iwi.cpp` (PC IWI reader/writer), `core/src/picture.cpp`,
+  `core/src/textures.cpp`, `launcher/src/TextureIndex.cpp`,
+  `launcher/src/TextureStudio.cpp`. Unit-tested, including opt-in tests on
+  the real installation (TEST_MATRIX.md). **Not yet done:** the page has
+  not been looked at on screen, and the in-game check (docs/TESTING.md
+  section 10: replaced Intervention skin in the Sniper showcase, `fs_debug 1`
+  for the archive order and `userraw` winning) has not run, because the
+  user was playing. Do that before releasing it.
+* **Tool locations on the development machine:** .NET SDK 11.0.100 in
+  `%LOCALAPPDATA%\Microsoft\dotnet` (IW4Studio only), LLVM in
+  `C:\Program Files\LLVM` (IW4Studio's ShaderConvert), Python 3.12 as `py -3`.
 
 * **Releasing (since 0.6.0):** users get new versions automatically from
   GitHub Releases (launcher/src/Updater.hpp). To release: bump the version
@@ -87,11 +105,11 @@ editor UX found while testing in the game). Audit findings and their verificatio
 
 | Area | State |
 | --- | --- |
-| Core library (`core/`) | scene, Director reconciler, timeline navigation, fuzzy search, diagnostics, players, moments, preflight, angle sync, audio analysis and BeatSync; 187 test cases pass on Linux (GCC 13, `-Werror` with `-Wconversion -Wshadow -Wpedantic`) and under ASan / UBSan |
+| Core library (`core/`) | scene, Director reconciler, timeline navigation, fuzzy search, diagnostics, players, moments, preflight, angle sync, audio analysis and BeatSync, PC images (IWI) and Texture Studio rules; 211 test cases pass on Windows (MSVC); 187 passed on Linux (GCC 13, `-Werror` with `-Wconversion -Wshadow -Wpedantic`) and under ASan / UBSan |
 | Director Mod (`mods/iw4iris_director`) | **runtime-tested (start only):** compiles at map load and answers "ready: protocol 2" with its precache (user logs, 0.3.1 scripts; and in the game here with 0.5.0). Requests (actors, props, effects) not yet exercised: until 0.5.1 the game never joined a film set (F-48) |
 | Director bridge, graphics renderer, Director / motion graphics editor | implemented; cross-compile warning-free; **never run in the game** |
 | IW4x component (`engine/iw4x/`) | implemented; **cross-compiles and links** into IW4x `912099b7c405` with IW4x's `-Werror` flags; **builds with MSVC in the Windows CI job** (client DLL since run 3); **runs in the game** (0.5.0 here: editor, start screen, scene wizard, film set start, diagnostics; users: demos, camera, seeking) |
-| Launcher (`launcher/`) | **runtime-tested on Windows:** environment setup, Director Mod install, *Update & Launch* (user logs; and here with 0.5.0) |
+| Launcher (`launcher/`) | **runtime-tested on Windows:** environment setup, Director Mod install, *Update & Launch* (user logs; and here with 0.5.0); automatic update end-to-end verified (0.6.0 → 0.6.1). Texture Studio: built warning-free, logic unit-tested, page not yet seen on screen |
 | Blender add-on | helpers tested against the C++ exporter; not run inside Blender |
 | After Effects script | generated and structure-tested; not run in AE |
 | Windows (MSVC) build | GitHub Actions `windows-2022` job runs `tools/build.ps1`: green since run 5 (455594a) except runs 20 to 23 (C4459, fixed in a9fa81b); runs 24 to 29 green (angles, coverage, BeatSync): client DLL, launcher and tests built with Visual Studio 2022, the test suite runs and passes on Windows, the package is uploaded as an artifact |
@@ -137,6 +155,9 @@ Pitfalls met (all handled by the scripts now):
 
 ## Next steps (priority order)
 
+0. **Texture Studio in the game** (docs/TESTING.md section 10), then
+   release it; then Phase 4 of MASTER_PLAN.md (fastfile browser through
+   OpenAssetTools' unlinker).
 1. **In-game confirmation of the film set start** (user is testing): the
    map loads, iw4iris.log shows "Director Mod ready". If not, the log shows
    the last step reached.

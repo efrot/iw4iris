@@ -38,6 +38,7 @@ cinematics.
 4. [Your first cinematic: step by step](#4-your-first-cinematic-step-by-step)
    - [4a. Director Mode: a scene from scratch](#4a-director-mode-a-scene-from-scratch)
    - [4b. Motion graphics: 3D titles and logos](#4b-motion-graphics-3d-titles-and-logos)
+   - [4c. Textures: your own skins, posters and logos](#4c-textures-your-own-skins-posters-and-logos)
 5. [The editor](#5-the-editor)
 6. [Cameras](#6-cameras)
 7. [Timeline, keys and the graph editor](#7-timeline-keys-and-the-graph-editor) · [Music and beats](#music-and-beats-beatsync)
@@ -74,6 +75,7 @@ cinematics.
 | **Projects** | `.iw4iris` files (versioned JSON) you can share. They reference maps and demos, never game files. Autosave, recent projects, IWXMVM / T6Iris campath import. |
 | **Director Mode** | Build a scene from scratch on any installed map: a scene wizard, characters from the map by faction, animation clips, weapons and attachments, simple directions ("walk to", "turn towards", "aim at", ...), props, effects, 17 framed shots from an actor, scene templates. Click to select, move / rotate / size gizmo, composition guides, beginner and professional mode. |
 | **Motion graphics** | Extruded 3D text (any TrueType / OpenType font, kerning, multiple lines, vertical or circular), logos from SVG or transparent PNG (extruded or flat), image planes, primitives, OBJ models from Blender. Materials, bevels, tracking (fixed, on an actor's bone, facing the camera, locked to the lens), 18 animation presets, title templates and a one-click camera orbit. Drawn into the game frame and recorded with the shot. |
+| **Textures** | Texture Studio in the launcher: browse all of the game's textures (search, quick filters for weapons, emblems, calling cards, loading screens, HUD, vehicles), look at them (colour, alpha, single channels, zoom, pixel values), save them as PNG, and replace them with your own picture or by editing them in your picture editor. Replacements go into the cinematic copy only and can be restored with one click. |
 | **Launcher** | Finds your IW4x installation, builds an isolated cinematic copy (links to the game data, nothing in your install is changed), installs the Director Mod into it, launches it offline, repairs and uninstalls. No administrator rights. |
 
 Not yet (see [ROADMAP.md](ROADMAP.md)): bot actors and performance
@@ -81,7 +83,8 @@ recording, pose editing, vehicles and killstreak sequences, dynamic lights
 beyond the sun, shadows and depth of field on graphics, render passes
 other than the normal image (green screen, depth, masks), bone cameras,
 recording above the game resolution, checkpoint rewinding (seeking back
-replays the demo from its start), audio and beat sync, ReShade. The editor
+replays the demo from its start), ReShade; in Texture Studio, sky boxes
+(cube maps) cannot be replaced yet. The editor
 marks these as unavailable instead of showing controls that do nothing.
 
 ---
@@ -370,6 +373,39 @@ panel's sun override drives it): the map's shadows, fog and depth of field
 do not apply to them.
 
 ---
+
+## 4c. Textures: your own skins, posters and logos
+
+Texture Studio (launcher → **Textures**) changes what the game draws, for
+IW4Iris only. Your normal game keeps its own textures.
+
+1. Open the launcher and click **Textures** (under *Studio*). The first
+   time it reads the game's archives (a fraction of a second).
+2. Find the texture: type words from its name (`cheytac`, `loadscreen`,
+   `flag`) or use the quick filters. Weapon skins usually end in `_col`
+   (colour), `_nml` (normal map) or `_spc` (specular).
+3. Look at it: switch between *Colour + transparency*, *Colour only*,
+   *Alpha* and the single channels, zoom to 100–400 %, hover for pixel
+   values. *From* shows which archive the game uses.
+4. Replace it, either way:
+   * **Replace with a picture …** (or drop a PNG / JPEG / BMP / TGA onto
+     the launcher window). It is scaled to the texture's size and
+     compressed the way the original is.
+   * **Edit in my picture editor** opens the texture as a PNG in Paint (or
+     the program you use for PNG files). Each time you save there, the new
+     version appears in the launcher.
+5. Compare *Game original* and *New picture* (the preview is exactly what
+   the game will show, compression included), then click **Install into
+   IW4Iris**.
+6. Start IW4Iris (or restart it if it is open): the texture is loaded when
+   a map starts. Film it like anything else.
+7. **Restore original** takes the replacement out again.
+
+Replacements are written to `<environment>\userraw\images\`; their pictures
+are kept in `<environment>\iw4iris\textures\`, so a repair or reinstall of
+the environment puts them back. **Export PNG …** saves any texture as a
+picture. Cube maps (sky boxes, reflections) and the few wavelet-compressed
+textures cannot be replaced yet.
 
 ## 5. The editor
 
@@ -755,6 +791,7 @@ markers that you can edit.
 | Editor settings, layout | `...\game\iw4iris\settings.json`, `imgui.ini` |
 | Log | `...\game\iw4iris\logs\iw4iris.log` (previous run: `iw4iris.log.previous`) |
 | Launcher settings and log | `%LOCALAPPDATA%\IW4Iris\launcher.json`, `launcher.log` |
+| Texture replacements | `...\game\userraw\images\`, list and pictures in `...\game\iw4iris\textures\` |
 | FFmpeg (optional) | `...\game\iw4iris\ffmpeg\ffmpeg.exe` |
 
 ---
@@ -1048,6 +1085,12 @@ der Launcher angelegt hat; der Spielordner bleibt unberührt.
 | [docs/EXTENSIONS.md](docs/EXTENSIONS.md) | the extension manifest (`mod.json`) |
 | [CHANGELOG.md](CHANGELOG.md) | version history |
 | [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) | where development stands |
+| [MASTER_PLAN.md](MASTER_PLAN.md) | the Studio 2.0 plan and its phases |
+| [docs/IW4STUDIO_ANALYSIS.md](docs/IW4STUDIO_ANALYSIS.md) | IW4Studio (PS3) analysed, built and tested |
+| [docs/IW4STUDIO_FEATURE_PARITY.md](docs/IW4STUDIO_FEATURE_PARITY.md) | IW4Studio's features and their PC counterparts |
+| [docs/PLATFORM_COMPATIBILITY.md](docs/PLATFORM_COMPATIBILITY.md) | PS3 vs PC formats, the IWI format |
+| [docs/INTEGRATION_ARCHITECTURE.md](docs/INTEGRATION_ARCHITECTURE.md) | how the asset studios fit in |
+| [FUNCTIONAL_INVENTORY.md](FUNCTIONAL_INVENTORY.md), [TEST_MATRIX.md](TEST_MATRIX.md), [RUNTIME_VERIFICATION.md](RUNTIME_VERIFICATION.md), [STUB_AUDIT.md](STUB_AUDIT.md), [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) | what works, how it is tested, what was run in the game, unfinished paths, speed |
 | [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | third-party components and licences |
 
 ---

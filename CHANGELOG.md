@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Added
+
+* **Texture Studio** (launcher → *Textures*): browse every texture of the
+  game (17,784 in a full installation), search them, look at them in
+  colour, alpha or single channels with zoom and pixel values, save them
+  as PNG, and replace them with your own picture (file dialog or drag and
+  drop) or by editing them in your picture editor (each save shows up in
+  the launcher). *Install into IW4Iris* writes the replacement into the
+  cinematic copy's `userraw\images`, in the original's format (DXT1, DXT5
+  or RGBA with mip levels); *Restore original* takes it out. The game
+  folder is never written. Replacements survive a repair or reinstall.
+* PC image support in the core library: IWI reader (DXT1/3/5,
+  uncompressed, cube maps) and writer, checked against every image of a
+  real installation; PNG / JPEG / BMP / TGA input, PNG output.
+* Studio 2.0 documents: IW4Studio analysis (built and tested here),
+  platform compatibility (PS3 vs PC), integration architecture, feature
+  parity, master plan, functional inventory, test matrix, runtime
+  verification, stub audit, performance report.
+
+### Changed
+
+* The launcher's navigation is grouped (Studio, Settings, Help) and its
+  window starts larger.
+
 * The Getting Started window says to load a demo with *Play* (it still
   said to double-click one in View > Demos).
 * Documentation brought up to date with 0.5.1 to 0.6.1: status and

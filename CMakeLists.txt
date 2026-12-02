@@ -60,6 +60,9 @@ add_library(iw4iris_core STATIC
   core/src/rig.cpp
   core/src/exporters.cpp
   core/src/demo.cpp
+  core/src/iwi.cpp
+  core/src/picture.cpp
+  core/src/textures.cpp
   core/src/presets.cpp
   core/src/mesh.cpp
   core/src/font.cpp
@@ -108,6 +111,9 @@ if(IW4IRIS_BUILD_TESTS)
     tests/test_rig.cpp
     tests/test_exporters.cpp
     tests/test_demo.cpp
+    tests/test_iwi.cpp
+    tests/test_textures.cpp
+    tests/test_texture_index.cpp
     tests/test_presets.cpp
     tests/test_launcher.cpp
     tests/test_update.cpp
@@ -118,8 +124,15 @@ if(IW4IRIS_BUILD_TESTS)
     tests/test_samples.cpp
     launcher/src/InstallPlan.cpp
     launcher/src/UpdatePlan.cpp
+    launcher/src/TextureIndex.cpp
   )
-  target_link_libraries(iw4iris_tests PRIVATE iw4iris_core)
+  # miniz (zip archives: the game's .iwd files), compiled without the
+  # project's warning flags.
+  enable_language(C)
+  add_library(iw4iris_test_miniz STATIC third_party/miniz/miniz.c)
+  target_include_directories(iw4iris_test_miniz SYSTEM PUBLIC third_party/miniz)
+  target_compile_options(iw4iris_test_miniz PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/W0,-w>)
+  target_link_libraries(iw4iris_tests PRIVATE iw4iris_core iw4iris_test_miniz)
   target_include_directories(iw4iris_tests PRIVATE launcher/src)
   iw4iris_warnings(iw4iris_tests)
   target_compile_definitions(iw4iris_tests PRIVATE IW4IRIS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
