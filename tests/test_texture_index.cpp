@@ -55,60 +55,76 @@ namespace
     }
 }  // namespace
 
-TEST_CASE("texture index: archives in search order, the first one wins")
+TEST_CASE("texture index: the engine's search order, the first one wins")
 {
-    const fs::path dir = fs::temp_directory_path() / "iw4iris-texture-index-test";
+    // The layout of an IW4x installation: IW4x's own base folder
+    // main\iw4x\x86 (archives and loose images) before main.
+    const fs::path game = fs::temp_directory_path() / "iw4iris-texture-index-test";
     std::error_code ec;
-    fs::remove_all(dir, ec);
-    fs::create_directories(dir);
-    WriteZip(dir / "iw_00.iwd", {{"images/a.iwi", "base"}, {"images/b.iwi", "only base"}, {"sound/x.wav", "no"}});
-    WriteZip(dir / "iw_dlc5_00.iwd", {{"images/A.IWI", "map pack"}, {"images/sub/c.iwi", "not an image name"}});
-    WriteZip(dir / "localized_english_iw00.iwd", {{"images/d.iwi", "localized"}});
-    std::ofstream(dir / "broken.iwd") << "not a zip";
-    std::ofstream(dir / "readme.txt") << "ignored";
+    fs::remove_all(game, ec);
+    const fs::path main = game / "main", x86 = game / "main" / "iw4x" / "x86";
+    fs::create_directories(x86 / "images");
+    fs::create_directories(main / "images");
+    WriteZip(main / "iw_00.iwd", {{"images/a.iwi", "base"}, {"images/b.iwi", "only base"}, {"sound/x.wav", "no"}});
+    WriteZip(main / "iw_dlc5_00.iwd", {{"images/A.IWI", "map pack"}, {"images/sub/c.iwi", "not an image name"}});
+    WriteZip(main / "localized_english_iw00.iwd", {{"images/d.iwi", "localized"}, {"images/b.iwi", "localized b"}});
+    WriteZip(x86 / "iw4x_00.iwd", {{"images/e.iwi", "iw4x"}, {"images\\a.iwi", "iw4x a"}});
+    std::ofstream(x86 / "images" / "a.iwi", std::ios::binary) << "loose x86 a";
+    std::ofstream(main / "images" / "f.iwi", std::ios::binary) << "loose main f";
+    std::ofstream(main / "broken.iwd") << "not a zip";
+    std::ofstream(main / "readme.txt") << "ignored";
 
-    const auto index = texture_index::Build(dir);
-    CHECK(index->archiveNames.size() == 3);
-    CHECK(index->archiveNames[0] == "localized_english_iw00.iwd");
-    CHECK(index->archiveNames[1] == "iw_dlc5_00.iwd");
-    CHECK(index->archiveNames[2] == "iw_00.iwd");
-    CHECK(index->unreadable.size() == 1 && index->unreadable[0] == "broken.iwd");
-    CHECK(index->entries.size() == 3);  // a, b, d
-    const auto* a = texture_index::Find(*index, "A");
-    CHECK(a && a->name == "a" && a->sources.size() == 2);
+    const auto index = texture_index::Build(game);
+    std::vector<std::string> names;
+    for (const auto& a : index->archives)
+        names.push_back(a.name);
+    const std::vector<std::string> expected{"main\\iw4x\\x86\\iw4x_00.iwd", "main\\iw4x\\x86\\images (loose files)",
+                                            "main\\iw_dlc5_00.iwd", "main\\iw_00.iwd", "main\\images (loose files)",
+                                            "main\\localized_english_iw00.iwd"};
+    CHECK(names == expected);
+    CHECK(index->unreadable.size() == 1 && index->unreadable[0] == "main\\broken.iwd");
+    CHECK(index->entries.size() == 5);  // a, b, d, e, f
     std::string error;
-    CHECK(AsText(texture_index::Read(*index, a->sources[0], &error)) == "map pack");
-    CHECK(AsText(texture_index::Read(*index, a->sources[1], &error)) == "base");
-    const auto* b = texture_index::Find(*index, "b");
-    CHECK(b && b->sources.size() == 1 && AsText(texture_index::Read(*index, b->sources[0], &error)) == "only base");
+    const auto* a = texture_index::Find(*index, "A");
+    CHECK(a && a->name == "a" && a->sources.size() == 4);
+    CHECK(AsText(texture_index::Read(*index, "a", a->sources[0], &error)) == "iw4x a");
+    CHECK(AsText(texture_index::Read(*index, "a", a->sources[1], &error)) == "loose x86 a");
+    CHECK(AsText(texture_index::Read(*index, "a", a->sources[2], &error)) == "map pack");
+    CHECK(AsText(texture_index::Read(*index, "a", a->sources[3], &error)) == "base");
+    const auto* b = texture_index::Find(*index, "b");  // the base archive wins over the localized one
+    CHECK(b && b->sources.size() == 2 && AsText(texture_index::Read(*index, "b", b->sources[0], &error)) == "only base");
+    const auto* f = texture_index::Find(*index, "f");
+    CHECK(f && AsText(texture_index::Read(*index, "f", f->sources[0], &error)) == "loose main f");
     CHECK(!texture_index::Find(*index, "c"));
     CHECK(!texture_index::Find(*index, "zzz"));
-    CHECK(!texture_index::Read(*index, texture_index::Source{9, 0, 0}, &error));
-    fs::remove_all(dir, ec);
+    CHECK(!texture_index::Read(*index, "a", texture_index::Source{99, 0, 0}, &error));
+    fs::remove_all(game, ec);
 }
 
-// IW4IRIS_GAME_MAIN=<game>\main: the real installation's archives.
+// IW4IRIS_GAME_FOLDER=<the IW4x installation>: its real archives.
 TEST_CASE("texture index: the real installation")
 {
-    const auto folder = EnvValue("IW4IRIS_GAME_MAIN");
+    const auto folder = EnvValue("IW4IRIS_GAME_FOLDER");
     if (!folder)
         return;
     const auto started = std::chrono::steady_clock::now();
     const auto index = texture_index::Build(fs::path(*folder));
     const auto ms =
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
-    std::printf("      texture index: %zu textures in %zu archives, %lld ms\n", index->entries.size(),
+    std::printf("      texture index: %zu textures in %zu archives and folders, %lld ms\n", index->entries.size(),
                 index->archives.size(), static_cast<long long>(ms));
+    for (const auto& a : index->archives)
+        std::printf("        %s\n", a.name.c_str());
     CHECK(index->unreadable.empty());
     CHECK(index->entries.size() > 15000);
     std::size_t several = 0;
     for (const auto& e : index->entries)
         several += e.sources.size() > 1 ? 1 : 0;
-    std::printf("      %zu names are in more than one archive\n", several);
+    std::printf("      %zu names are in more than one place\n", several);
     const auto* sniper = texture_index::Find(*index, "weapon_cheytac_new_col");
     CHECK(sniper != nullptr);
     std::string error;
-    const auto bytes = texture_index::Read(*index, sniper->sources.front(), &error);
+    const auto bytes = texture_index::Read(*index, sniper->name, sniper->sources.front(), &error);
     CHECK_MSG(bytes.has_value(), error);
     const auto header = iris::iwi::ParseHeader(*bytes, &error);
     CHECK_MSG(header.has_value(), error);

@@ -28,10 +28,13 @@ namespace iris::textures
     std::optional<std::string> ImageNameFromEntry(std::string_view entry);
 
     // The .iwd archives of one folder in the order the engine searches them
-    // (the first one that has a file is used): IW4's file system puts later
-    // names in front, so iw_dlc5_00.iwd is searched before iw_23.iwd and
-    // iw_23.iwd before iw_00.iwd. Case-insensitive.
+    // (the first one that has a file is used), as IW4x's `path` command
+    // printed it on 2026-12-02: later names first (iw_dlc9_00 before
+    // iw_dlc3_00 before iw_dlc10_00 before iw_23 before iw_00), and the
+    // localized_* archives after all others. Case-insensitive.
     std::vector<std::string> SearchOrder(std::vector<std::string> archives);
+    // Whether an archive holds localized assets ("localized_english_iw00.iwd").
+    bool IsLocalizedArchive(std::string_view name);
 
     // Quick filters of the texture browser.
     enum class Group

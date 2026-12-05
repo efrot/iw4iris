@@ -38,7 +38,7 @@ Python: `tests/python/test_blender_addon.py`, `tests/python/test_gsc.py`.
 |---|---|---|
 | `IW4IRIS_IWI_SAMPLES=<folder of .iwi>` | every file parses, decodes, re-encodes; a replacement made from it has the original's exact size and quality-level sizes when the format is kept | 351 textures covering every format/flag class (DXT1/3/5 with and without mips, cube maps, RGBA, RGB, LA, L, wavelet): passed |
 | `IW4IRIS_IWI_PNG_OUT=<folder>` | writes each decoded texture as PNG for a visual check | checked by eye: loading screen (RGB order), Ghost menu image (RGBA), Intervention skin (DXT), sky cube face |
-| `IW4IRIS_GAME_MAIN=<game>\main` | index of every archive; reads and decodes the Intervention's skin | 17,784 textures, 42 archives, 0 unreadable, 110 ms |
+| `IW4IRIS_GAME_FOLDER=<game>` | index of every archive and loose-file folder in the engine's order (printed); reads and decodes the Intervention's skin | 18,929 textures, 59 places, 0 unreadable, 129 ms |
 | `IW4IRIS_BENCH=1` | replacement speed at 2048 × 2048 | see `PERFORMANCE_REPORT.md` |
 
 A separate script check (Python, not part of the repository) went over all
@@ -52,4 +52,4 @@ relies on for every decodable one.
 | Start-up, offline guard, editor | `docs/TESTING.md` §1–§3 | runtime-verified (0.5.x–0.6.x) |
 | Film sets, Director, templates | `docs/TESTING.md` §8 | runtime-verified for start, templates, showcase actors (`docs/BACKLOG.md` F-48 – F-56) |
 | Auto-update | release 0.6.0 → 0.6.1 | end-to-end verified |
-| **Texture Studio** | `docs/TESTING.md` §10 | pending (next) |
+| **Texture Studio** | `docs/TESTING.md` §10 | steps 1–5 runtime-verified 2026-12-02 (replaced skin seen in a film set); restore, discard, re-apply pending |

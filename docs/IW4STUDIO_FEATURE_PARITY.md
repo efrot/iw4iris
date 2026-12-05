@@ -25,7 +25,7 @@ Last updated 2026-12-02.
 | Open a fastfile (`IWffu100`) | PC fastfiles (`IWff0100`) through OpenAssetTools' unlinker | Planned | IW4Studio cannot read PC fastfiles at all (`DbHeaderReader.cs:15`) |
 | Asset list of a fastfile | asset list from the unlinker's output | Planned | |
 | Fastfile dependency graph | same, from PC zone contents | Planned | |
-| "With dependencies": linked zones and streamed images | texture search over every `main\*.iwd` in the engine's search order | Unit-tested | 17,784 textures, 42 archives, 110 ms on the real installation; order rule awaiting the in-game `fs_debug` check |
+| "With dependencies": linked zones and streamed images | texture search over IW4x's own `main\iw4x\x86` archives and loose images and every `main\*.iwd`, in the engine's search order | Runtime-verified | 18,929 textures, 129 ms; the order is the one IW4x's `path` command printed in the game |
 | Asset search | search words + quick filters (Textures page) | Implemented | `textures::Matches`, `InGroup` unit-tested |
 | Apply changes → Save As (transactional) | Install into the environment (written beside, then moved over) | Implemented | game files are never written |
 | Undo applied changes | Restore original | Implemented | removes only files IW4Iris made |
@@ -36,7 +36,7 @@ Last updated 2026-12-02.
 
 | IW4Studio (PS3) | IW4Iris (PC) | State | Notes |
 |---|---|---|---|
-| Show an image | Texture Studio preview (colour, colour only, alpha, R, G, B; fit / 100–400 %; pixel values) | Implemented | decoder verified below; page itself awaiting its first look on screen |
+| Show an image | Texture Studio preview (colour, colour only, alpha, R, G, B; fit / 100–400 %; pixel values) | Runtime-verified | used on screen 2026-12-02 (Intervention skin, test pattern, pixel values) |
 | Decode DXT1 / DXT3 / DXT5 | `iwi::Decode` | Unit-tested | real installation: all 19,397 decodable images parse; 351 sampled across every format/flag class decode and re-encode |
 | Decode uncompressed (RGBA, RGB, L, LA, A) | `iwi::Decode` | Unit-tested | channel order checked visually on `loadscreen_mp_highrise` |
 | Cube maps | read (face 1 shown) | Unit-tested | 78 on the installation; layout checked visually (`chechnya_ft`) |
@@ -46,7 +46,7 @@ Last updated 2026-12-02.
 | — | Edit in my picture editor (opens Paint or the PNG editor, watches saves) | Implemented | IW4Iris addition |
 | Write the image into the fastfile | `userraw\images\<name>.iwi` in the environment | Implemented | DXT1 / DXT5 / RGBA encoder unit-tested (2048² DXT1 in 0.23 s) |
 | Streamed images (`imagefile*.pak`) | — | Not applicable | PC streams from `.iwd` |
-| Image appears in game | film set with the texture's model | Planned (next) | the slice's in-game check |
+| Image appears in game | film set with the texture's model | End-to-end verified | 2026-12-02: a test pattern installed for `weapon_cheytac_new_col` showed on the Intervention in the Afghan Sniper showcase |
 
 ## Text assets
 

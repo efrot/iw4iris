@@ -66,10 +66,16 @@ namespace iris::textures
         return name;
     }
 
+    bool IsLocalizedArchive(std::string_view name) { return StartsWith(ToLower(name), "localized_"); }
+
     std::vector<std::string> SearchOrder(std::vector<std::string> archives)
     {
-        std::stable_sort(archives.begin(), archives.end(),
-                         [](const std::string& a, const std::string& b) { return ToLower(a) > ToLower(b); });
+        std::stable_sort(archives.begin(), archives.end(), [](const std::string& a, const std::string& b) {
+            const bool la = IsLocalizedArchive(a), lb = IsLocalizedArchive(b);
+            if (la != lb)
+                return !la;  // localized archives last
+            return ToLower(a) > ToLower(b);
+        });
         return archives;
     }
 

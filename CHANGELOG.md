@@ -5,7 +5,7 @@
 ### Added
 
 * **Texture Studio** (launcher → *Textures*): browse every texture of the
-  game (17,784 in a full installation), search them, look at them in
+  game (18,929 in a full installation, IW4x's own included), search them, look at them in
   colour, alpha or single channels with zoom and pixel values, save them
   as PNG, and replace them with your own picture (file dialog or drag and
   drop) or by editing them in your picture editor (each save shows up in

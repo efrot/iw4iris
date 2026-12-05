@@ -27,7 +27,7 @@ existing structure, one complete vertical slice at a time.
   need Windows: `iris::iwi` (PC images), `iris::picture` (PNG/JPEG/BMP/TGA),
   `iris::textures` (names, search order, replacements, the override list).
   Tested by `iw4iris_tests` on Windows and Linux CI; real-data tests run when
-  `IW4IRIS_IWI_SAMPLES` / `IW4IRIS_GAME_MAIN` point at local game files
+  `IW4IRIS_IWI_SAMPLES` / `IW4IRIS_GAME_FOLDER` point at local game files
   (never in public CI).
 * **launcher** is the desktop studio host. It already owns the environment
   (setup, repair, update), so it is where game data is browsed and edited
@@ -45,7 +45,7 @@ existing structure, one complete vertical slice at a time.
 
 | Step | Texture Studio (first slice) | Later editors |
 |---|---|---|
-| Browse | 17,784 textures from 42 archives, search words, quick filters (weapons, emblems, calling cards, loading screens, HUD, vehicles, replaced) | assets from fastfiles via OpenAssetTools' unlinker output |
+| Browse | 18,929 textures from 58 archives and a loose-file folder, in the order IW4x searches them, search words, quick filters (weapons, emblems, calling cards, loading screens, HUD, vehicles, replaced) | assets from fastfiles via OpenAssetTools' unlinker output |
 | Preview | exact decode, colour/alpha/R/G/B views, zoom, pixel values, source archive and duplicates | model/animation viewport, menu preview |
 | Edit | replace with a picture (file dialog or drop), or edit in the user's picture editor with save-watching | property editors, text editors |
 | Save / build | encode IWI in the original's format, flags and version | ZoneBuilder for assets that must live in a zone |

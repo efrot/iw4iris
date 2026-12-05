@@ -110,12 +110,15 @@ TEST_CASE("textures: names, archive entries and the search order")
     CHECK(!textures::ImageNameFromEntry("sound/x.iwi"));
     CHECK(!textures::ImageNameFromEntry("images/.iwi"));
     CHECK(!textures::ImageNameFromEntry("images/x.iwi.bak"));
-    const auto order = textures::SearchOrder({"iw_00.iwd", "IW_23.iwd", "iw_dlc5_00.iwd", "iw_05.iwd", "localized_english_iw00.iwd"});
-    CHECK(order.size() == 5);
-    CHECK(order[0] == "localized_english_iw00.iwd");
-    CHECK(order[1] == "iw_dlc5_00.iwd");
-    CHECK(order[2] == "IW_23.iwd");
-    CHECK(order.back() == "iw_00.iwd");
+    // The order IW4x's `path` command printed (2026-12-02): later names first,
+    // iw_dlc10 between iw_dlc3 and iw_23 (plain text order), localized last.
+    const auto order = textures::SearchOrder({"iw_00.iwd", "localized_english_iw00.iwd", "IW_23.iwd", "iw_dlc10_00.iwd",
+                                              "iw_dlc5_00.iwd", "localized_english_iw07.iwd", "iw_05.iwd", "iw_dlc3_00.iwd"});
+    const std::vector<std::string> expected{"iw_dlc5_00.iwd", "iw_dlc3_00.iwd", "iw_dlc10_00.iwd", "IW_23.iwd", "iw_05.iwd",
+                                            "iw_00.iwd", "localized_english_iw07.iwd", "localized_english_iw00.iwd"};
+    CHECK(order == expected);
+    CHECK(textures::IsLocalizedArchive("Localized_English_IW00.iwd"));
+    CHECK(!textures::IsLocalizedArchive("iw_00.iwd"));
 }
 
 TEST_CASE("textures: groups and search words")

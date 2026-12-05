@@ -187,7 +187,7 @@ original look exactly. Record which dvars Diagnostics reports as missing.
 
 ### 10. Texture Studio
 
-1. Launcher → **Textures**. **Expect** "17,784 of 17,784 textures" (with
+1. Launcher → **Textures**. **Expect** about 18,900 textures (with
    all map packs installed) within a second.
 2. Search `cheytac`, pick `weapon_cheytac_new_col`. **Expect** the
    Intervention's skin, *From* `main\iw_…iwd`, DXT format, quality levels.
@@ -199,11 +199,12 @@ original look exactly. Record which dvars Diagnostics reports as missing.
    **Expect** `<environment>\userraw\images\weapon_cheytac_new_col.iwi`
    and an entry in `<environment>\iw4iris\textures\overrides.json`; the
    game folder unchanged.
-5. In the console of the cinematic copy, `fs_debug 1` before loading the
-   map (or `+set fs_debug 1` on the command line). Create a cinematic on
-   Afghan with the **Sniper showcase**. **Expect** the log to show the
-   texture found in `userraw` and the actor's Intervention to carry the
-   painted band.
+5. Create a cinematic on Afghan with the **Sniper showcase** and press
+   *Reload set* when the Director panel asks for it (the rifle is loaded
+   then). **Expect** the actor's Intervention to carry the painted band.
+   (`fs_debug 1` does not help here: the game reads textures on its
+   database thread, which fs_debug does not report. The search order can
+   be printed with the console command `path`.)
 6. **Restore original**, restart the set. **Expect** the original skin.
 7. Uninstall the environment keeping user data, set it up again. **Expect**
    a replacement installed before the uninstall to be back.

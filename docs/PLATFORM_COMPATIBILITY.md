@@ -32,7 +32,7 @@ installation on 2026-12-02.
 | IWI header | not used (PS3 keeps image headers in the fastfile) | 32 bytes: `IWi`, version 8 (base) / 9 (map packs), flags, format, w/h/depth, four quality-level file sizes | `iwi::ParseHeader` | Verified (all files) |
 | Cube maps | — | six faces per mip level, smallest level first | read (face 1 shown), not written | Verified (78 cube maps) |
 | Archive paths | — | `images/x.iwi`; `iw_dlc10_00.iwd` uses `images\x.iwi` (2,410 entries) | both accepted | Verified |
-| Archive search order | — | later archive names first (`iw_dlc5_00` before `iw_23` before `iw_00`); `userraw\` before `main\` | `textures::SearchOrder` | Order rule from the IW4/Quake 3 file system; **in-game check pending** (fs_debug) |
+| Archive search order | — | `userraw\`, then IW4x's base folder `main\iw4x\x86` (archives, then loose files), then `main\*.iwd`, `main\`, and the `localized_*` archives last; within a folder later names first (`iw_dlc9_00` … `iw_dlc3_00`, `iw_dlc10_00`, `iw_23` … `iw_00`) | `textures::SearchOrder`, `texture_index::Build` | **Verified**: identical to the list IW4x's `path` command printed in the cinematic copy (2026-12-02) |
 | Shaders | RSX Cg programs | D3D9 shader-model 2/3 bytecode | not edited | Out of scope for now |
 | XModel / XAnim / materials / FX / weapons / menus / localize / rawfiles | in PS3 fastfiles (big-endian structures) | in PC fastfiles; loose overrides in `userraw\` for raw files (GSC, menus as text) | Director Mod GSC lives in `userraw\maps\mp\…` (verified in Phase A) | Others planned via OpenAssetTools / ZoneBuilder |
 | Maps | IW4 PS3 D3DBSP via `MapConverter` | IW4x custom maps are PC zones in `usermaps\` | not built by IW4Iris | Planned (ZoneBuilder) |

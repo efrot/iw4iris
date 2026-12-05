@@ -203,9 +203,9 @@ planned, is docs/IW4STUDIO_FEATURE_PARITY.md.
 | --- | --- | --- |
 | IWI reader: DXT1 / DXT3 / DXT5, RGBA, RGB, L, LA, A, cube maps | Unit-tested | layout rules verified on all 19,433 images of a real installation; 351 sampled textures decode and re-encode |
 | IWI writer: DXT1, DXT5, RGBA with mip levels and quality-level sizes | Unit-tested | a replacement of a real texture has the original's exact layout |
-| Texture index of `main\*.iwd` in the engine's search order | Unit-tested | 17,784 textures in 42 archives in 110 ms; order rule awaiting `fs_debug` in the game |
-| Texture Studio page: search, filters, preview views, zoom, pixel values | Windows-built | not looked at on screen yet |
-| Export PNG, replace with a picture, drop a picture, edit in a picture editor | Windows-built | replacement rules unit-tested |
-| Install into `userraw\images`, restore, re-apply after repair | Windows-built | game folder never written |
-| Replaced texture visible in a film set | Planned (next) | docs/TESTING.md, section 10 |
+| Texture index in the engine's search order (`main\iw4x\x86` archives and loose images, `main\*.iwd`, localized last) | Runtime-tested | 18,929 textures in 129 ms; order identical to IW4x's `path` output |
+| Texture Studio page: search, filters, preview views, zoom, pixel values | Runtime-tested | used on screen 2026-12-02 |
+| Replace with a picture (file dialog), preview of the encoded result, Install | Runtime-tested | the first run closed the launcher after Install (a preview texture released mid-frame); fixed and run again |
+| Export PNG, drop a picture, edit in a picture editor, Discard, Restore original, re-apply after repair | Windows-built | not yet run on screen; game folder never written |
+| Replaced texture visible in a film set | End-to-end verified | 2026-12-02: test pattern on the Intervention in the Afghan Sniper showcase |
 

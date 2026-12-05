@@ -283,6 +283,7 @@ namespace iris::launcher::texture_studio
       View view = View::Color;
       int zoom = 0;  // fit, 100 %, 200 %, 400 %
       bool showReplacement = false;
+      std::uint64_t shownFor = 0;  // the Loaded whose default view was chosen
       Preview originalPreview, replacementPreview;
       std::string status;
       bool statusIsError = false;
@@ -360,10 +361,10 @@ namespace iris::launcher::texture_studio
         if (!entry.sources.empty())
         {
           const auto& source = entry.sources.front();
-          loaded->from = index->archiveNames[source.archive];
+          loaded->from = index->archives[source.archive].name;
           for (std::size_t i = 1; i < entry.sources.size(); ++i)
-            loaded->alsoIn.push_back(index->archiveNames[entry.sources[i].archive]);
-          if (const auto bytes = texture_index::Read(*index, source, &loaded->error))
+            loaded->alsoIn.push_back(index->archives[entry.sources[i].archive].name);
+          if (const auto bytes = texture_index::Read(*index, entry.name, source, &loaded->error))
           {
             loaded->fileSize = bytes->size();
             loaded->header = iwi::ParseHeader(*bytes, &loaded->error);
@@ -685,7 +686,7 @@ namespace iris::launcher::texture_studio
       ImGui::Text("%s", kind.c_str());
       ImGui::TextDisabled("From");
       ImGui::SameLine(110);
-      ImGui::Text("main\\%s (%s%s)", loaded.from.c_str(), Bytes(loaded.fileSize).c_str(), h.version == 9 ? ", map pack" : "");
+      ImGui::Text("%s (%s%s)", loaded.from.c_str(), Bytes(loaded.fileSize).c_str(), h.version == 9 ? ", map pack" : "");
       if (!loaded.alsoIn.empty())
       {
         std::string others;
@@ -792,21 +793,22 @@ namespace iris::launcher::texture_studio
     std::vector<fs::path> dropped;
     {
       std::lock_guard _(p.mutex);
-      if ((!p.index || p.index->folder != main) && !p.indexing)
+      const fs::path game = ctx.gameFolder;
+      if ((!p.index || p.index->gameFolder != game) && !p.indexing)
       {
         p.indexing = true;
-        p.indexFolder = main;
-        std::thread([main] {
-          auto built = texture_index::Build(main);
+        p.indexFolder = game;
+        std::thread([game] {
+          auto built = texture_index::Build(game);
           auto& page = Page();
           std::lock_guard lock(page.mutex);
-          if (page.indexFolder == main)
+          if (page.indexFolder == game)
             page.index = std::move(built);
           page.indexing = false;
           page.filterDirty = true;
         }).detach();
       }
-      index = p.index && p.index->folder == main ? p.index : nullptr;
+      index = p.index && p.index->gameFolder == game ? p.index : nullptr;
       loaded = p.loaded;
       pending = p.pending;
       loading = p.loading;
@@ -967,6 +969,14 @@ namespace iris::launcher::texture_studio
       ImGui::TextDisabled("Loading ...");
       ImGui::EndChild();
       return;
+    }
+    // A texture that is replaced opens on its replacement: that is what
+    // the game shows.
+    if (p.shownFor != loaded->id)
+    {
+      p.shownFor = loaded->id;
+      if (!(pending && pending->replacement))
+        p.showReplacement = loaded->installed.has_value();
     }
 
     const iwi::Image* replacementImage = pending && pending->replacement ? &pending->display

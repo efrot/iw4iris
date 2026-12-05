@@ -61,6 +61,7 @@ try {
   Copy-Item (Join-Path $repo 'third_party\stb\stb_image_write.h') "$stage\stb"
   Copy-Item (Join-Path $repo 'third_party\stb\stb_truetype.h') "$stage\stb"
   Copy-Item (Join-Path $repo 'third_party\stb\stb_image.h') "$stage\stb"
+  Copy-Item (Join-Path $repo 'third_party\stb\stb_dxt.h') "$stage\stb"
   Copy-Item (Join-Path $repo 'third_party\nanosvg\src\nanosvg.h') "$stage\nanosvg"
   Copy-Item (Join-Path $repo 'third_party\nanosvg\LICENSE.txt') "$stage\nanosvg"
   Copy-Item (Join-Path $repo 'third_party\earcut\include\mapbox\earcut.hpp') "$stage\earcut\mapbox"

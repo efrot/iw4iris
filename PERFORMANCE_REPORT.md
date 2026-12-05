@@ -8,7 +8,7 @@ timings, so they can be measured again with the same commands.
 
 | What | Result | How measured |
 |---|---|---|
-| Index of every texture in `main\*.iwd` (42 archives, 17,784 textures) | 109–110 ms | `IW4IRIS_GAME_MAIN=<game>\main build\cmake-win32\Release\iw4iris_tests.exe` ("texture index: the real installation") |
+| Index of every texture the engine can find (58 archives and a loose-file folder, 18,929 textures) | 129 ms | `IW4IRIS_GAME_FOLDER=<game> build\cmake-win32\Release\iw4iris_tests.exe` ("texture index: the real installation") |
 | Replacement of a 2048 × 2048 texture with all mip levels, DXT1 (stb_dxt high quality) | 226 ms, 2.8 MB | `IW4IRIS_BENCH=1 …iw4iris_tests.exe` ("textures: replacement speed") |
 | Same, DXT5 | 266 ms, 5.6 MB | same |
 | Same, uncompressed RGBA | 81 ms, 22.4 MB | same |

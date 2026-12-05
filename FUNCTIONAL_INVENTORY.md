@@ -9,7 +9,7 @@ each area has reached. Row-level detail and evidence: `FEATURE_MATRIX.md`
 |---|---|---|---|
 | Launcher: install and update | finds IW4x, builds the isolated offline copy, repairs, uninstalls, installs the Director Mod, updates itself from GitHub releases with SHA-256 checks and rollback | End-to-end verified (auto-update 0.6.0 → 0.6.1); setup and *Install & Launch* runtime-tested | setup rollback after a mid-way failure has not been forced on Windows |
 | Launcher: Diagnostics | capability table, redacted support report | Windows-built, used during testing | |
-| **Launcher: Texture Studio** | browse 17,784 game textures, preview (channels, zoom, pixel values), export PNG, replace with a picture or by editing in a picture editor, install into the cinematic copy, restore | Unit-tested (codec, rules, index on the real installation) | first look at the page on screen; the replaced texture in a film set |
+| **Launcher: Texture Studio** | browse 18,929 game textures, preview (channels, zoom, pixel values), export PNG, replace with a picture or by editing in a picture editor, install into the cinematic copy, restore | Unit-tested (codec, rules, index on the real installation) | first look at the page on screen; the replaced texture in a film set |
 | Offline guard | blocks every non-loopback packet, Winsock and HTTP call of the cinematic copy | Runtime-tested | |
 | In-game editor | F1 overlay, docking, start screen, command palette, workspaces | Runtime-tested | |
 | Free camera, dolly cameras, keyframes | flying, keys, interpolation, lens, shake | Unit-tested maths; editor runtime-tested | full camera acceptance run (`docs/TESTING.md` §4) |
