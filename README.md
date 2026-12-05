@@ -70,7 +70,7 @@ cinematics.
 | **Demos** | A browser for IW4x demos with metadata (map, mode, length, author), search, favourites and labels. Playback speed, pause, frame stepping and seeking. Players (identities, perspectives), moments and trickshot candidates. **Angles:** several players' recordings of one match in one project, synchronised from their shared kills, cut between on the timeline and rendered per angle. |
 | **Look** | Film tweaks (brightness, contrast, desaturation, light and dark tint), depth of field, sun (experimental), fog on / off, hide HUD / gun / crosshair, lighting presets, and a reset that restores every setting IW4Iris changed. |
 | **Recording** | PNG / JPEG sequences with no extra software. H.264, H.265, ProRes 422 / HQ / 4444 / 4444 XQ and lossless FFV1 through FFmpeg. 23.976 to 240 FPS or any custom rate. A virtual clock times every output frame exactly, however long it takes to render. Recordings are always clean (no editor, no overlays). Render queue. |
-| **Compositing** | Camera export to Blender (importer add-on included) and After Effects (a script that builds the camera), plus CSV. |
+| **Compositing & motion tracks** | Every recording writes, next to the footage, an After Effects script that builds a comp with the footage, the camera of every recorded frame and nulls on the players and characters (3D and exact 2D), a Blender camera with empties (add-on included) and a CSV of every tracked point. |
 | **Shot presets** | Twelve presets such as trickshot orbit, slow-motion jump, killcam transition, scope close-up, weapon reveal and rooftop establishing. Each one builds ordinary keys you can edit. |
 | **Projects** | `.iw4iris` files (versioned JSON) you can share. They reference maps and demos, never game files. Autosave, recent projects, IWXMVM / T6Iris campath import. |
 | **Director Mode** | Build a scene from scratch on any installed map: a scene wizard, characters from the map by faction, animation clips, weapons and attachments, simple directions ("walk to", "turn towards", "aim at", ...), props, effects, 17 framed shots from an actor, scene templates. Click to select, move / rotate / size gizmo, composition guides, beginner and professional mode. |
@@ -315,10 +315,17 @@ and lets you place characters, props, effects and graphics on it.
    the map's environment.
 3. **Characters** panel: double-click a character (grouped by faction:
    Task Force 141, Rangers, Navy SEALs, Spetsnaz, Militia, OpFor, Ghillie
-   suits) to place it where the camera looks.
+   suits). It appears on the ground where the camera looks and then follows
+   the mouse, standing on whatever is under it; **click** in the picture to
+   place it (**Esc** keeps it where it is). Pointing at a wall puts it on the
+   floor in front of the wall, at the sky on the ground ahead: it never
+   floats. **P** (or *Place with the mouse* in the Object panel) places it
+   again later. Props work the same.
 4. Click the character in the view to select it. **G** move, **R** rotate,
-   **S** size, drag the gizmo handles (hold **Ctrl** to snap). **F** frames
-   it with the free camera.
+   **S** size, drag the gizmo handles (hold **Ctrl** to snap). Moving along
+   X or Y keeps its feet on the ground (stairs, slopes, roofs; *Keep on the
+   ground* in the Object panel turns it off). **F** frames it with the free
+   camera.
 5. **Object** panel (inspector): character, **Weapon** (e.g.
    *Intervention*), idle animation, **Animate (key here)** to key its
    position at the playhead, **Snap to ground**, **Face the camera**.
@@ -410,7 +417,16 @@ textures cannot be replaced yet.
 ## 5. The editor
 
 It opens with the game (**Settings → Open the editor when the game
-starts**); **F1** shows or hides it. The game keeps running in the middle; the
+starts**); **F1** shows or hides it.
+
+Under the toolbar, the **step bar** walks through a cinematic:
+**1 Footage** (pick a demo or build a film set) → **2 Scene** (the moment and
+who is in it) → **3 Camera** (fly, keys, presets) → **4 Look** → **5 Render**
+(record and export). Clicking a step shows the panels for that part of the
+work; next to the steps it says what to do now, with one button that does
+it, and a check mark appears on the steps that are done. **View → Step bar**
+hides it; **Workspace** keeps the full panel sets for people who arrange
+their own. The game keeps running in the middle; the
 panels are docked around it and can be moved, resized, tabbed or floated by
 dragging their title bars. **View → Reset layout** puts them back.
 
@@ -734,11 +750,31 @@ own settings and camera.
 
 ---
 
-## 11. Export to Blender and After Effects
+## 11. Export to After Effects and Blender (motion tracks)
 
-**Export** panel → choose the format → **Export**. The shot's camera is
-sampled at every frame of the recording range, so it matches a recording
-of the same range frame for frame. Files go to `iw4iris\exports\`.
+**Every recording** writes three files next to its footage, with the same
+name (switch it off in the Recording or Export panel):
+
+* `<name>.jsx` — in After Effects: File → Scripts → **Run Script File...**
+  You get a composition with the recorded footage already in it, the camera
+  of every recorded frame (a rig of nulls, one axis each, so it cannot come
+  out wrong) and a **null on every player's eyes** (and characters in film
+  sets): a 3D null for 3D layers and a "(2D)" null with the exact position on
+  the picture for text and effects. Parent a layer to a null and it sticks
+  to that player.
+* `<name>.iw4cam.json` — in Blender: File → Import → **IW4Iris camera**: the
+  camera plus an empty per tracked point.
+* `<name>.tracks.csv` — every tracked point, in the world and on the picture.
+
+The camera in these files is the one each frame was really rendered with,
+so cameras that follow players, speed ramps and cuts match the footage
+exactly. What is tracked (eyes, feet, characters, 3D / 2D nulls): **Export**
+panel.
+
+**The camera alone** (Export panel, without recording): choose the format
+and **Export**; files go to `iw4iris\exports\`. For a camera that follows a
+player, use a recording instead (the export can only use where the players
+are now).
 
 * **Blender:** install `resources\tools\blender\iw4iris_import.py`
   (`tools\blender\` in the GitHub ZIP) (Edit →
@@ -747,8 +783,8 @@ of the same range frame for frame. Files go to `iw4iris\exports\`.
   and f-stop keyed on every frame, and the scene's frame rate, resolution
   and frame range set.
 * **After Effects:** File → Scripts → **Run Script File...** and pick the
-  `.jsx`. It creates a composition with a 3D camera (position, point of
-  interest, roll, zoom, focus). Import your recorded sequence into it.
+  `.jsx`. It creates a composition with the camera rig (position, yaw,
+  pitch, roll, zoom, focus).
 * **CSV:** frame, time, position, angles, FOV, focus and f-stop per frame.
 
 Coordinate systems and details: [docs/EXPORT.md](docs/EXPORT.md).
@@ -1078,7 +1114,8 @@ der Launcher angelegt hat; der Spielordner bleibt unberührt.
 | [RESEARCH.md](RESEARCH.md) | analysis of T6Iris, IWXMVM and IW4x |
 | [BUILD.md](BUILD.md) | building from source |
 | [docs/PROJECT_FORMAT.md](docs/PROJECT_FORMAT.md) | the `.iw4iris` format |
-| [docs/EXPORT.md](docs/EXPORT.md) | Blender and After Effects |
+| [docs/EXPORT.md](docs/EXPORT.md) | After Effects and Blender: camera and motion tracks |
+| [docs/FARTTOOL_COMPARISON.md](docs/FARTTOOL_COMPARISON.md) | FartTool's features and where IW4Iris stands on each |
 | [docs/TESTING.md](docs/TESTING.md) | automated tests and the in-game test procedure |
 | [docs/DIRECTOR_PROTOCOL.md](docs/DIRECTOR_PROTOCOL.md) | how the editor drives the Director Mod |
 | [docs/MOTION_GRAPHICS.md](docs/MOTION_GRAPHICS.md) | 3D text, logos, rendering, tracking |

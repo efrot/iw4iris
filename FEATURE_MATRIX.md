@@ -209,3 +209,12 @@ planned, is docs/IW4STUDIO_FEATURE_PARITY.md.
 | Export PNG, drop a picture, edit in a picture editor, Discard, Restore original, re-apply after repair | Windows-built | not yet run on screen; game folder never written |
 | Replaced texture visible in a film set | End-to-end verified | 2026-12-02: test pattern on the Intervention in the Afghan Sniper showcase |
 
+## Studio 2.0 (editor, recording)
+
+See docs/FARTTOOL_COMPARISON.md for the features FartTool has and where IW4Iris stands.
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Step bar (Footage, Scene, Camera, Look, Render) with guidance | Windows-built | not yet seen in the game |
+| Motion tracks with every recording: AE comp (footage, camera rig, 3D + 2D nulls), Blender empties, CSV | Unit-tested | AE script checked against a model of AE's scripting objects (CI); not yet recorded in the game |
+| Placing by aiming: on the ground under the mouse, walls / sky handled; X / Y drags keep feet on the ground | Unit-tested | placement rules tested on synthetic geometry; not yet run in the game |

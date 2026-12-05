@@ -209,6 +209,37 @@ original look exactly. Record which dvars Diagnostics reports as missing.
 7. Uninstall the environment keeping user data, set it up again. **Expect**
    a replacement installed before the uninstall to be back.
 
+### 11. Step bar
+
+1. Start the cinematic copy. **Expect** the step bar under the toolbar,
+   *1 Footage* highlighted, the hint "Pick a demo in Demos and press Play …".
+2. Play a demo. **Expect** a check mark on *Footage* and "Next: the scene".
+3. Click each step. **Expect** the panels named in its tooltip and nothing
+   else; the timeline always.
+4. Add two camera keys (K). **Expect** a check mark on *Camera*.
+
+### 12. Motion tracks
+
+1. In a demo with several players visible, record 3 seconds as a PNG
+   sequence with *Also write camera & motion tracks* on.
+2. **Expect** `<name>.jsx`, `<name>.iw4cam.json` and `<name>.tracks.csv`
+   next to the pictures, and "Motion tracks: … written" in the log.
+3. `node tests/js/test_ae_export.js <name>.jsx` **expects** OK with the
+   footage found (no alert), and the 3D nulls on their 2D tracks.
+4. Open the first picture and check that a player's "(2D)" position in the
+   CSV is on that player's head.
+5. With After Effects: run the script; the comp shows the footage, the
+   nulls stay on the players while scrubbing.
+
+### 13. Placing on the ground
+
+1. In a film set, add a character. **Expect** it on the ground where the
+   camera looks, then following the mouse with a ring on the ground.
+2. Point at a wall, at a roof, at the sky. **Expect** the floor in front of
+   the wall, the roof, the ground ahead; never in the air.
+3. Click. **Expect** it placed there; drag it along X up a slope or stairs:
+   its feet stay on the ground.
+
 ### Extended (later releases)
 
 * Rewind correctness: a frame reached by seeking backwards must equal the

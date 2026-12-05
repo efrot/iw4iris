@@ -21,10 +21,29 @@
   parity, master plan, functional inventory, test matrix, runtime
   verification, stub audit, performance report.
 
+* **Step bar** in the editor: Footage → Scene → Camera → Look → Render.
+  Each step shows the panels for its part of the work, says what to do next
+  with one button that does it, and gets a check mark when it is done.
+* **Motion tracks with every recording**: next to the footage, a `.jsx` that
+  builds an After Effects comp with the footage, the camera of every
+  recorded frame and 3D + exact 2D nulls on the players' eyes (and feet,
+  and film-set characters); a Blender camera with empties; a CSV. The camera
+  is the one each frame was rendered with, so following cameras, speed
+  ramps and cuts match. Checked against a model of After Effects'
+  scripting objects in CI.
+* **Placing on the ground**: new characters and props appear on the ground
+  where the camera looks and follow the mouse until a click places them;
+  pointing at a wall puts them on the floor in front of it, at the sky on
+  the ground ahead. **P** places the selected one again. Dragging along X / Y
+  keeps their feet on the ground.
+
 ### Changed
 
 * The launcher's navigation is grouped (Studio, Settings, Help) and its
   window starts larger.
+* After Effects camera export: a rig of nulls that each turn about one axis
+  instead of a camera with a point of interest (which flipped when looking
+  straight up or down and depended on After Effects' auto-orientation).
 
 * The Getting Started window says to load a demo with *Play* (it still
   said to double-click one in View > Demos).
