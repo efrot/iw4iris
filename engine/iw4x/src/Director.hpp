@@ -17,6 +17,7 @@
 
 #include <iris/assets.hpp>
 #include <iris/director_sync.hpp>
+#include <iris/projection.hpp>
 #include <iris/scene.hpp>
 
 #include <optional>
@@ -133,4 +134,13 @@ namespace IW4Iris::Director
   std::vector<MapInfo> Maps();       // cached by RefreshMaps
   // The surface the shot camera looks at (traced every frame in a film set).
   std::optional<SurfaceHit> ViewTarget();
+
+  // Placing objects by aiming (iris/placement.hpp: on the ground under the
+  // aim, never in the air), traced on the main thread every frame of a ready
+  // film set; the answers are one frame old.
+  std::optional<iris::Vec3> ViewGround();                       // under the camera's aim
+  void SetPlacementRay(const std::optional<iris::Ray>& ray);    // the mouse ray while placing
+  std::optional<iris::Vec3> PlacementGround();                  // under that ray
+  void SetGroundProbe(const std::optional<iris::Vec3>& point);  // a dragged object's position
+  std::optional<double> GroundProbeZ();                         // the ground under it
 }

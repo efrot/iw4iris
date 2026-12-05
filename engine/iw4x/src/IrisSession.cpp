@@ -104,6 +104,7 @@ namespace IW4Iris
       u.accent = j.value("accent", u.accent);
       u.onboarding = j.value("onboarding", u.onboarding);
       u.showHome = j.value("showHome", u.showHome);
+      u.showSteps = j.value("showSteps", u.showSteps);
       u.mouseSensitivity = std::clamp(j.value("mouseSensitivity", u.mouseSensitivity), 0.005, 2.0);
       u.freeCamera.speed = std::clamp(j.value("freeCamSpeed", u.freeCamera.speed), 1.0, 20000.0);
       u.freeCamera.acceleration = std::clamp(j.value("freeCamAcceleration", u.freeCamera.acceleration), 0.5, 100.0);
@@ -147,6 +148,7 @@ namespace IW4Iris
                            {"accent", u.accent},
                            {"onboarding", u.onboarding},
                            {"showHome", u.showHome},
+                           {"showSteps", u.showSteps},
                            {"mouseSensitivity", u.mouseSensitivity},
                            {"freeCamSpeed", u.freeCamera.speed},
                            {"freeCamAcceleration", u.freeCamera.acceleration},

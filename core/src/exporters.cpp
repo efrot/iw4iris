@@ -1,6 +1,7 @@
 // IW4Iris — Cinematic Studio for IW4x
 // Copyright (C) 2026 IW4Iris contributors. Licensed under GPL-3.0-or-later.
 #include "iris/exporters.hpp"
+#include "iris/motion_export.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -30,11 +31,6 @@ namespace iris
             if (s == "-0")
                 s = "0";
             return s;
-        }
-
-        std::string JsString(const std::string& s)
-        {
-            return nlohmann::json(s).dump();
         }
     }  // namespace
 
@@ -151,61 +147,11 @@ namespace iris
 
     std::string ExportAfterEffectsJsx(const ExportInfo& info, const std::vector<CameraSample>& samples)
     {
-        std::ostringstream times, pos, poi, rot, zoom, focus;
-        const double fps = info.frameRate.Fps();
-        const double t0 = samples.empty() ? 0.0 : static_cast<double>(samples.front().frame) / fps;
-        double previousRoll = 0.0;
-        for (std::size_t i = 0; i < samples.size(); ++i)
-        {
-            const auto& s = samples[i];
-            const auto ae = ToAfterEffects(s.state, info.width, info.unitsPerPixel);
-            // Comp time of frame k is exactly k / fps from the first frame.
-            const double t = static_cast<double>(s.frame) / fps - t0;
-            const double roll = i == 0 ? ae.zRotation : UnwrapDegreesNear(ae.zRotation, previousRoll);
-            previousRoll = roll;
-            const char* sep = i == 0 ? "" : ",";
-            times << sep << Num(t);
-            pos << sep << "[" << Num(ae.position.x) << "," << Num(ae.position.y) << "," << Num(ae.position.z) << "]";
-            poi << sep << "[" << Num(ae.pointOfInterest.x) << "," << Num(ae.pointOfInterest.y) << ","
-                << Num(ae.pointOfInterest.z) << "]";
-            rot << sep << Num(roll);
-            zoom << sep << Num(ae.zoom);
-            focus << sep << Num(ae.focusDistance);
-        }
-        const double duration = samples.empty() ? 1.0 : std::max(1.0 / fps, static_cast<double>(samples.size()) / fps);
-
-        std::ostringstream js;
-        js << "// " << kVersionString << " — After Effects camera import\n"
-           << "// Project: " << info.projectName << "  Map: " << info.mapName << "\n"
-           << "// Run with File > Scripts > Run Script File... A new composition with a 3D camera is created.\n"
-           << "// IW4 (x, y, z) maps to AE (x, -z, y) / " << Num(info.unitsPerPixel)
-           << " px; roll is the camera's Z Rotation.\n"
-           << "(function () {\n"
-           << "  var name = " << JsString(info.name) << ";\n"
-           << "  var width = " << info.width << ", height = " << info.height << ", fps = " << Num(fps)
-           << ", duration = " << Num(duration) << ";\n"
-           << "  var times = [" << times.str() << "];\n"
-           << "  var position = [" << pos.str() << "];\n"
-           << "  var poi = [" << poi.str() << "];\n"
-           << "  var roll = [" << rot.str() << "];\n"
-           << "  var zoom = [" << zoom.str() << "];\n"
-           << "  var focus = [" << focus.str() << "];\n"
-           << "  if (times.length === 0) { alert('IW4Iris: the export contains no frames.'); return; }\n"
-           << "  app.beginUndoGroup('Import IW4Iris camera');\n"
-           << "  var comp = app.project.items.addComp(name, width, height, 1.0, duration, fps);\n"
-           << "  var cam = comp.layers.addCamera(name, [width / 2, height / 2]);\n"
-           << "  cam.autoOrient = AutoOrientType.CAMERA_OR_POINT_OF_INTEREST;\n"
-           << "  var tr = cam.property('ADBE Transform Group');\n"
-           << "  tr.property('ADBE Position').setValuesAtTimes(times, position);\n"
-           << "  tr.property('ADBE Anchor Point').setValuesAtTimes(times, poi);\n"
-           << "  tr.property('ADBE Rotate Z').setValuesAtTimes(times, roll);\n"
-           << "  var opt = cam.property('ADBE Camera Options Group');\n"
-           << "  opt.property('ADBE Camera Zoom').setValuesAtTimes(times, zoom);\n"
-           << "  opt.property('ADBE Camera Focus Distance').setValuesAtTimes(times, focus);\n"
-           << "  comp.openInViewer();\n"
-           << "  app.endUndoGroup();\n"
-           << "})();\n";
-        return js.str();
+        // The camera rig of the motion-track export, without tracks.
+        MotionExport m;
+        m.info = info;
+        m.camera = samples;
+        return ExportMotionJsx(m);
     }
 
     std::string ExportCsv(const std::vector<CameraSample>& samples)

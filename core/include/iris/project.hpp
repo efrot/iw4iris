@@ -255,6 +255,15 @@ namespace iris
         double unitsPerMetre = 39.37007874;  // game units are inches
         bool blenderIncludeKeysOnly = false; // false: bake every frame
         double aeUnitsPerPixel = 1.0;
+        // Motion tracks written next to every recording: an After Effects
+        // script (comp with the footage, camera and nulls), a Blender camera
+        // with empties, and a CSV.
+        bool withRecording = true;
+        bool trackPlayers = true;    // every player's eyes
+        bool trackFeet = false;      // and their feet
+        bool trackActors = true;     // film-set characters
+        bool tracks3d = true;        // 3D nulls
+        bool tracks2d = true;        // 2D nulls on the picture
         bool operator==(const ExportSettings&) const = default;
     };
 

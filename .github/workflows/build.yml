@@ -81,6 +81,9 @@ jobs:
           ctest --test-dir build/linux --output-on-failure
           python3 -I tests/python/test_blender_addon.py
           python3 -I tests/python/test_gsc.py
+          # The After Effects export, run against a model of AE's scripting
+          # objects (the C++ tests above wrote the sample).
+          node tests/js/test_ae_export.js
 
       - name: Tests under AddressSanitizer and UndefinedBehaviorSanitizer
         # Memory errors (e.g. a pointer into a vector that grew) can pass a

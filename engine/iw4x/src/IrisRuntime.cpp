@@ -11,6 +11,7 @@
 #include "Engine.hpp"
 #include "Hooks.hpp"
 #include "Log.hpp"
+#include "MotionTracks.hpp"
 #include "OfflineGuard.hpp"
 #include "Session.hpp"
 #include "../Window.hpp"
@@ -1298,6 +1299,8 @@ namespace IW4Iris::Hooks
     {
       Runtime::SetLastApplied(gameView);
     }
+    // A recording's motion tracks: exactly the camera this frame shows.
+    MotionTracks::OnFrame(s, captureTime, camera.value_or(gameView));
     // Motion graphics for this frame, tagged with its scene time.
     Graphics::OnView(s, t, camera.value_or(gameView), Engine::ClientServerTime());
   }

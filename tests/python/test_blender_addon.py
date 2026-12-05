@@ -87,6 +87,27 @@ class BlenderAddonTests(unittest.TestCase):
             # metres
             self.assertAlmostEqual(loc[0], f["iw4"]["origin"][0] / d["units_per_metre"], places=9)
 
+    def test_tracks(self):
+        d = doc([{"frame": 0, "location": [0, 0, 0], "rotation_quaternion": [1, 0, 0, 0], "lens": 50}])
+        self.assertEqual(addon.track_keys(d), [])
+        d["tracks"] = [{"name": "Zorm eyes", "kind": "player-eyes",
+                        "frames": [{"frame": 5, "location": [1, 2, 3]}, {"frame": 7, "location": [1, 2, 4]}]},
+                       {"name": "empty", "frames": []}]
+        t = addon.track_keys(addon.load_document(json.dumps(d)), frame_offset=-5)
+        self.assertEqual(t, [("Zorm eyes", "player-eyes", [(0, (1.0, 2.0, 3.0)), (2, (1.0, 2.0, 4.0))])])
+
+    def test_tracks_from_the_cpp_exporter(self):
+        """The motion export the C++ tests write: camera and tracks import."""
+        path = os.path.join(tempfile.gettempdir(), "iw4iris-sample-motion.iw4cam.json")
+        if not os.path.exists(path):
+            self.skipTest("run the C++ tests first (they write %s)" % path)
+        with open(path, encoding="utf-8") as handle:
+            d = addon.load_document(handle.read())
+        self.assertEqual(len(addon.keys(d)), len(d["frames"]))
+        names = [name for name, _, _ in addon.track_keys(d)]
+        self.assertIn("Zorm eyes", names)
+        self.assertIn("Target", names)
+
 
 if __name__ == "__main__":
     sys.exit(0 if unittest.main(exit=False).result.wasSuccessful() else 1)

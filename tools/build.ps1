@@ -56,6 +56,8 @@ if (-not $SkipTests) {
   if (Get-Command py -ErrorAction SilentlyContinue) { $python = @('py', '-3') }
   Run $python[0] (@($python | Select-Object -Skip 1) + @('-I', 'tests\python\test_blender_addon.py'))
   Run $python[0] (@($python | Select-Object -Skip 1) + @('-I', 'tests\python\test_gsc.py'))
+  # The After Effects export against a model of AE's scripting objects.
+  if (Get-Command node -ErrorAction SilentlyContinue) { Run 'node' @('tests\js\test_ae_export.js') }
 }
 
 if ($Package) {

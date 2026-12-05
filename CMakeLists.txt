@@ -59,6 +59,8 @@ add_library(iw4iris_core STATIC
   core/src/project.cpp
   core/src/rig.cpp
   core/src/exporters.cpp
+  core/src/motion_export.cpp
+  core/src/placement.cpp
   core/src/demo.cpp
   core/src/iwi.cpp
   core/src/picture.cpp
@@ -110,6 +112,8 @@ if(IW4IRIS_BUILD_TESTS)
     tests/test_history.cpp
     tests/test_rig.cpp
     tests/test_exporters.cpp
+    tests/test_motion_export.cpp
+    tests/test_placement.cpp
     tests/test_demo.cpp
     tests/test_iwi.cpp
     tests/test_textures.cpp

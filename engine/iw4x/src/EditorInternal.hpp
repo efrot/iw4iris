@@ -107,6 +107,7 @@ namespace IW4Iris::Editor
   {
     bool show[static_cast<int>(Panel::Count)]{};
     std::string workspace = "Cinematic";
+    int step = -1;            // the step bar's current step (-1: none chosen)
     bool layoutBuilt = false;
     bool resetLayout = false;
     ImGuiID dockspace = 0;
@@ -190,6 +191,8 @@ namespace IW4Iris::Editor
     // Viewport gizmo
     int gizmoAxis = -1;           // 0 x, 1 y, 2 z, 3 screen plane, 4 yaw ring, 5 uniform scale
     bool gizmoDragging = false;
+    bool placing = false;         // the selected object follows the mouse on the ground; a click drops it
+    bool keepOnGround = true;     // dragging an actor or prop along X / Y keeps its feet on the ground
     ImVec2 gizmoMouseStart;
     iris::Transform gizmoStart;
   };

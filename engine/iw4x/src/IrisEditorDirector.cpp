@@ -194,7 +194,9 @@ namespace IW4Iris::Editor
       Recent(s, c.body);
       SelectObject(s, id);
       s.Commit("Add actor");
-      Notify("Added " + c.label);
+      // It stands where the camera aims; the mouse can now move it anywhere.
+      Ui().placing = Director::Ready();
+      Notify("Added " + c.label + (Ui().placing ? ": click in the picture to place it (Esc keeps it here)" : ""));
     }
   }  // namespace
 
@@ -277,6 +279,10 @@ namespace IW4Iris::Editor
 
   iris::Vec3 PlacementPoint(Session& s, double distance)
   {
+    // On the ground where the camera aims (a wall: the floor in front of it;
+    // the sky: the ground ahead), never in the air.
+    if (const auto ground = Director::ViewGround())
+      return *ground;
     if (const auto hit = Director::ViewTarget(); hit && hit->fraction < 0.5)
       return hit->position;
     const auto cam = Runtime::LastAppliedCamera();
@@ -861,6 +867,7 @@ namespace IW4Iris::Editor
           s.project.scene.props.push_back(p);
           SelectObject(s, p.id);
           s.Commit("Add prop");
+          Ui().placing = Director::Ready();
         }
         else
         {
@@ -877,7 +884,7 @@ namespace IW4Iris::Editor
         }
         Recent(s, e.name);
       }
-      ImGui::SetItemTooltip("Place where the camera looks");
+      ImGui::SetItemTooltip("It appears on the ground where the camera looks; then click in the picture to place it.");
       ImGui::PopID();
     }
     if (shown == 0)
@@ -1113,12 +1120,24 @@ namespace IW4Iris::Editor
           s.Commit("Clear transform animation");
         }
       }
+      if (Director::Ready())
+      {
+        auto& u = Ui();
+        if (ImGui::Button(u.placing ? "Placing: click in the picture" : "Place with the mouse  (P)"))
+          u.placing = !u.placing;
+        ImGui::SetItemTooltip("The object follows the mouse over the picture, standing on whatever is under it\n"
+                              "(on the floor in front of a wall you point at). Click to drop it, Esc to cancel.");
+        ImGui::SameLine();
+        ImGui::Checkbox("Keep on the ground", &u.keepOnGround);
+        ImGui::SetItemTooltip("Moving it along X or Y with the gizmo keeps its feet on the ground (stairs, slopes, roofs).");
+      }
       if (ImGui::Button("Move to view target"))
       {
         t.position = PlacementPoint(s);
         SetTransform(s, rest, track, t);
         changed = true;
       }
+      ImGui::SetItemTooltip("Onto the ground where the camera looks.");
       ImGui::SameLine();
       if (ImGui::Button("Face the camera"))
       {
@@ -2285,6 +2304,57 @@ namespace IW4Iris::Editor
     // Gizmo on the selected object.
     const bool overViewport = (!io.WantCaptureMouse && MouseOverGame()) || ui.gizmoDragging;
     const auto current = CurrentTransform(s, s.selectedObject);
+
+    // Placing: the object follows the mouse on the ground, a click drops it.
+    const bool placeable = current && (sc.FindActor(s.selectedObject) || sc.FindProp(s.selectedObject) ||
+                                       sc.FindEffect(s.selectedObject));
+    if (ui.placing && (!placeable || !Director::Ready() || ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
+    {
+      ui.placing = false;
+      Director::SetPlacementRay(std::nullopt);
+    }
+    if (ui.placing)
+    {
+      const bool over = !io.WantCaptureMouse && MouseOverGame();
+      Director::SetPlacementRay(over ? std::optional<iris::Ray>(iris::ScreenRay(view, mouse.x, mouse.y, size.x, size.y))
+                                     : std::nullopt);
+      const auto ground = over ? Director::PlacementGround() : std::nullopt;
+      const char* hint = "Click: place it here   Esc: cancel";
+      if (ground)
+      {
+        // A footprint on the ground and the height of a person above it.
+        constexpr int kSegments = 24;
+        std::optional<ImVec2> previous;
+        for (int i = 0; i <= kSegments; ++i)
+        {
+          const double a = 2.0 * iris::kPi * i / kSegments;
+          const auto p = project(*ground + iris::Vec3{std::cos(a) * 16.0, std::sin(a) * 16.0, 1.0});
+          if (p && previous)
+            dl->AddLine(*previous, *p, accent, 2.5f);
+          previous = p;
+        }
+        const auto foot = project(*ground), head = project(*ground + iris::Vec3{0, 0, 72});
+        if (foot && head)
+          dl->AddLine(*foot, *head, IM_COL32(255, 255, 255, 160), 1.5f);
+        if (foot)
+          dl->AddCircleFilled(*foot, 3.5f, accent);
+        if (over && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+        {
+          iris::Transform t = *current;
+          t.position = *ground;
+          ApplyGizmo(s, s.selectedObject, t);
+          s.Commit("Place object");
+          ui.placing = false;
+          ui.viewportClickConsumed = true;
+          Director::SetPlacementRay(std::nullopt);
+        }
+      }
+      else if (over)
+        hint = "No ground under the mouse here";
+      if (over)
+        dl->AddText(ImVec2(mouse.x + 16, mouse.y + 14), IM_COL32(255, 255, 255, 230), hint);
+      return;  // no gizmo while placing
+    }
     std::optional<ImVec2> origin;
     iris::Vec3 originWorld;
     if (current)
@@ -2348,6 +2418,7 @@ namespace IW4Iris::Editor
       if (!ImGui::IsMouseDown(ImGuiMouseButton_Left))
       {
         ui.gizmoDragging = false;
+        Director::SetGroundProbe(std::nullopt);
         s.Commit("Transform object");
       }
       else if (current && origin)
@@ -2366,6 +2437,13 @@ namespace IW4Iris::Editor
             const double amount = (d.x * ax + d.y * ay) / len2 * worldLen;
             t.position = ui.gizmoStart.position + axes[ui.gizmoAxis] * amount;
           }
+          // X / Y: the feet stay on the ground (stairs, slopes) for actors and props.
+          const bool grounded = ui.keepOnGround && ui.gizmoAxis < 2 &&
+                                (sc.FindActor(s.selectedObject) || sc.FindProp(s.selectedObject));
+          Director::SetGroundProbe(grounded ? std::optional<iris::Vec3>(t.position) : std::nullopt);
+          if (grounded)
+            if (const auto z = Director::GroundProbeZ())
+              t.position.z = *z;
         }
         else if (ui.gizmoAxis == 4)
           t.angles.yaw = ui.gizmoStart.angles.yaw - d.x * 0.5;
@@ -2447,7 +2525,9 @@ namespace IW4Iris::Editor
     }
     if (io.KeyCtrl)
       return false;
-    if (pressed(ImGuiKey_G))
+    if (pressed(ImGuiKey_P) && Director::Ready())
+      Ui().placing = !Ui().placing;
+    else if (pressed(ImGuiKey_G))
       s.gizmoMode = 0;
     else if (pressed(ImGuiKey_R))
       s.gizmoMode = 1;

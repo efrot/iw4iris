@@ -32,6 +32,7 @@ namespace IW4Iris
     int accent = 0;                  // theme accent preset
     bool onboarding = true;          // show the getting-started window
     bool showHome = true;            // the start screen when nothing is loaded
+    bool showSteps = true;           // the step bar: Footage, Scene, Camera, Look, Render
     double mouseSensitivity = 0.11;  // degrees per mouse count
     iris::FreeCameraSettings freeCamera;
     std::vector<std::string> demoFolders;

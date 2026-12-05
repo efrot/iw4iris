@@ -13,6 +13,7 @@
 #include "Session.hpp"
 
 #include <iris/director_sync.hpp>
+#include <iris/placement.hpp>
 #include <iris/templates.hpp>
 
 #include <chrono>
@@ -97,6 +98,15 @@ namespace IW4Iris::Director
 
     std::vector<MapInfo> mapCache;
     std::optional<SurfaceHit> viewTarget;
+
+    // Placement (Director.hpp): requests from the editor, answers from the
+    // main thread's traces.
+    std::mutex placementMutex;
+    std::optional<iris::Ray> placementRay;
+    std::optional<iris::Vec3> placementGround;
+    std::optional<iris::Vec3> groundProbe;
+    std::optional<double> groundProbeZ;
+    std::optional<iris::Vec3> viewGround;
 
     void Note(const std::string& line)
     {
@@ -981,6 +991,36 @@ namespace IW4Iris::Director
       viewTarget = TraceSurface(from, from + iris::AnglesToForward(cam->angles) * 8192.0);
     }
 
+    // Placement: the ground under the camera's aim, under the mouse while an
+    // object is being placed, and under an object being dragged.
+    {
+      const iris::WorldTrace trace = [](const iris::Vec3& a, const iris::Vec3& b) -> std::optional<iris::WorldHit> {
+        if (const auto h = TraceSurface(a, b))
+          return iris::WorldHit{h->position, h->normal};
+        return std::nullopt;
+      };
+      std::optional<iris::Ray> ray;
+      std::optional<iris::Vec3> probe;
+      {
+        std::lock_guard placementLock(placementMutex);
+        ray = placementRay;
+        probe = groundProbe;
+      }
+      std::optional<iris::Vec3> aim, under;
+      std::optional<double> probeZ;
+      if (const auto cam = Runtime::LastAppliedCamera())
+        aim = iris::PlaceOnGround(iris::Ray{cam->position, iris::AnglesToForward(cam->angles)}, trace);
+      if (ray)
+        under = iris::PlaceOnGround(*ray, trace);
+      if (probe)
+        if (const auto g = iris::GroundBelow(*probe, trace))
+          probeZ = g->z;
+      std::lock_guard placementLock(placementMutex);
+      viewGround = aim;
+      placementGround = under;
+      groundProbeZ = probeZ;
+    }
+
     static int counter = 0;
     if (++counter % 30 == 0)
       UpdateAvailability(s.project.scene);
@@ -1038,6 +1078,42 @@ namespace IW4Iris::Director
   {
     std::lock_guard _(bridgeMutex);
     return requested && state == SetState::Ready ? viewTarget : std::nullopt;
+  }
+
+  std::optional<iris::Vec3> ViewGround()
+  {
+    if (!Ready())
+      return std::nullopt;
+    std::lock_guard _(placementMutex);
+    return viewGround;
+  }
+
+  void SetPlacementRay(const std::optional<iris::Ray>& ray)
+  {
+    std::lock_guard _(placementMutex);
+    placementRay = ray;
+    if (!ray)
+      placementGround.reset();
+  }
+
+  std::optional<iris::Vec3> PlacementGround()
+  {
+    std::lock_guard _(placementMutex);
+    return placementRay ? placementGround : std::nullopt;
+  }
+
+  void SetGroundProbe(const std::optional<iris::Vec3>& point)
+  {
+    std::lock_guard _(placementMutex);
+    groundProbe = point;
+    if (!point)
+      groundProbeZ.reset();
+  }
+
+  std::optional<double> GroundProbeZ()
+  {
+    std::lock_guard _(placementMutex);
+    return groundProbe ? groundProbeZ : std::nullopt;
   }
 
   const std::vector<std::string>& AttachPoints()

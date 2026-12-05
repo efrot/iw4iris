@@ -6,6 +6,7 @@
 #include "DemoControl.hpp"
 #include "Director.hpp"
 #include "Log.hpp"
+#include "MotionTracks.hpp"
 #include "OfflineGuard.hpp"
 #include "Runtime.hpp"
 
@@ -382,6 +383,9 @@ namespace IW4Iris::Editor
         }
         if (ImGui::MenuItem("Beginner mode", nullptr, &s.settings.beginnerMode))
           SaveSettings(s);
+        if (ImGui::MenuItem("Step bar", nullptr, &s.settings.showSteps))
+          SaveSettings(s);
+        ImGui::SetItemTooltip("Footage, Scene, Camera, Look, Render: each step shows the panels for its part of the work.");
         if (ImGui::MenuItem("Reset layout"))
           ui.resetLayout = true;
         ImGui::EndMenu();
@@ -730,6 +734,237 @@ namespace IW4Iris::Editor
       const float w = ImGui::CalcTextSize(right.c_str()).x + 20.0f;
       ImGui::SameLine(ImGui::GetWindowWidth() - w);
       ImGui::TextDisabled("%s", right.c_str());
+      ImGui::End();
+    }
+
+    // ------------------------------------------------------------ step bar
+
+    // The five steps of making a cinematic. Each one shows the panels for its
+    // part of the work and says what to do next; the workspaces in View stay
+    // for people who arrange their own panels.
+    struct StepDef
+    {
+      const char* icon;
+      const char* title;
+      const char* tooltip;
+    };
+    constexpr StepDef kSteps[] = {
+        {Icons::FILM, "Footage", "What you film: a demo you recorded, or a film set built on a map."},
+        {Icons::USER, "Scene", "The moment and who is in it: the demo's kills and players, or the film set's characters, "
+                               "props and effects."},
+        {Icons::CAMERA, "Camera", "Camera moves: fly, set keys, shot presets, lenses, shake."},
+        {Icons::PALETTE, "Look", "Colour, depth of field, light, the HUD, music and 3D titles."},
+        {Icons::RECORD, "Render", "Record the shot, and export the camera and tracks for After Effects or Blender."},
+    };
+    constexpr int kStepCount = static_cast<int>(sizeof(kSteps) / sizeof(kSteps[0]));
+
+    float StepBarHeight(const Session& s)
+    {
+      return s.settings.showSteps ? ImGui::GetFrameHeight() + 16.0f : 0.0f;
+    }
+
+    bool HasFootage(const Session& s)
+    {
+      return s.status.demoPlaying || Director::InFilmSet();
+    }
+
+    std::size_t CameraKeyCount(const Session& s)
+    {
+      std::size_t n = 0;
+      for (const auto& c : s.project.cameras)
+        n += c.path.Size();
+      return n;
+    }
+
+    // Shows exactly `panels` (Getting Started and the shortcuts stay as they
+    // are); the last one of each column ends up in front.
+    void ShowOnly(const std::vector<Panel>& panels, const char* name)
+    {
+      for (int i = 0; i < static_cast<int>(Panel::Count); ++i)
+        if (static_cast<Panel>(i) != Panel::GettingStarted && static_cast<Panel>(i) != Panel::Shortcuts)
+          ui.show[i] = false;
+      for (const auto p : panels)
+        Shown(p) = true;
+      ui.workspace = name;
+      for (const auto p : panels)
+        ImGui::SetWindowFocus(PanelName(p));
+    }
+
+    void ApplyStep(Session& s, int step)
+    {
+      if (step < 0 || step >= kStepCount)
+        return;
+      ui.step = step;
+      const bool filmSet = Director::InFilmSet();
+      std::vector<Panel> panels;
+      switch (step)
+      {
+      case 0:
+        panels = filmSet ? std::vector<Panel>{Panel::Demos, Panel::Director, Panel::Inspector, Panel::Timeline}
+                         : std::vector<Panel>{Panel::Director, Panel::Demos, Panel::Inspector, Panel::Timeline};
+        break;
+      case 1:
+        panels = filmSet ? std::vector<Panel>{Panel::Director, Panel::Assets, Panel::Animations, Panel::Actors,
+                                              Panel::ObjectInspector, Panel::Timeline}
+                         : std::vector<Panel>{Panel::Angles, Panel::Players, Panel::Moments, Panel::Inspector,
+                                              Panel::Timeline};
+        break;
+      case 2:
+        panels = {Panel::Presets, Panel::Outliner, Panel::Inspector, Panel::Timeline};
+        break;
+      case 3:
+        panels = {Panel::Graphics, Panel::Outliner, Panel::Music, Panel::Lighting, Panel::Look, Panel::Timeline};
+        break;
+      default:
+        panels = {Panel::Outliner, Panel::Export, Panel::RenderQueue, Panel::Recording, Panel::Timeline};
+        break;
+      }
+      ShowOnly(panels, kSteps[step].title);
+      (void)s;
+    }
+
+    // What to do now in the chosen step, and the one button that does it.
+    void StepGuidance(Session& s, int step)
+    {
+      const ImVec4 good(0.5f, 0.9f, 0.6f, 1.0f);
+      const bool footage = HasFootage(s);
+      const bool filmSet = Director::InFilmSet();
+      auto next = [&](const char* label) {
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Button, CurrentPalette().accentSoft);
+        if (ImGui::SmallButton((std::string(label) + "  " + Icons::FORWARD).c_str()))
+          ApplyStep(s, step + 1);
+        ImGui::PopStyleColor();
+      };
+      switch (step)
+      {
+      case 0:
+        if (!footage)
+        {
+          ImGui::TextUnformatted("Pick a demo in Demos and press Play, or build a film set on any map.");
+          ImGui::SameLine();
+          if (ImGui::SmallButton("Create a film set"))
+          {
+            Shown(Panel::Director) = true;
+            ImGui::SetWindowFocus(PanelName(Panel::Director));
+            ui.wizardOpen = true;
+            ui.wizardStep = 0;
+            ui.mapsRequested = false;
+          }
+        }
+        else
+        {
+          ImGui::TextColored(good, "%s %s", Icons::CHECK,
+                             s.status.demoPlaying ? s.status.demoName.c_str()
+                                                  : ("Film set on " + s.status.mapName).c_str());
+          next("Next: the scene");
+        }
+        break;
+      case 1:
+        if (!footage)
+          ImGui::TextDisabled("Load a demo or a film set first (step 1).");
+        else if (filmSet)
+        {
+          ImGui::TextUnformatted("Add characters, props and effects; click one in the picture to select and move it.");
+          next("Next: the camera");
+        }
+        else
+        {
+          ImGui::TextUnformatted("Click a kill in Moments to jump there, or a player to watch. M marks the moment.");
+          next("Next: the camera");
+        }
+        break;
+      case 2:
+        if (CameraKeyCount(s) == 0)
+          ImGui::TextUnformatted("Fly with F (or hold the right mouse button), press K for a camera key, move the "
+                                 "playhead, press K again. Or pick a shot preset.");
+        else
+        {
+          ImGui::TextColored(good, "%s %zu camera keys.", Icons::CHECK, CameraKeyCount(s));
+          ImGui::SameLine();
+          ImGui::TextDisabled("Space plays the shot, V switches between the shot and the free view.");
+          next("Next: the look");
+        }
+        break;
+      case 3:
+        ImGui::TextUnformatted("Colour, depth of field, light and the HUD; 3D titles and music. All of it is optional.");
+        next("Next: render");
+        break;
+      default:
+      {
+        const auto pr = Capture::GetProgress();
+        if (Capture::IsActive())
+          ImGui::TextColored(CurrentPalette().accent, "%s Recording %lld / %lld frames ...", Icons::RECORD,
+                             static_cast<long long>(pr.framesCaptured), static_cast<long long>(pr.framesTotal));
+        else if (pr.state == Capture::State::Done && !pr.outputPath.empty())
+        {
+          ImGui::TextColored(good, "%s Recorded: %s", Icons::CHECK, pr.outputPath.c_str());
+          ImGui::SameLine();
+          if (ImGui::SmallButton("Open folder"))
+          {
+            std::error_code ec;
+            auto folder = std::filesystem::path(std::u8string(pr.outputPath.begin(), pr.outputPath.end()));
+            if (!std::filesystem::is_directory(folder, ec))
+              folder = folder.parent_path();
+            ShellExecuteW(nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+          }
+        }
+        else
+          ImGui::TextUnformatted("Choose a format in Recording and press Record. PNG needs nothing else; MP4 and "
+                                 "ProRes need FFmpeg.");
+        break;
+      }
+      }
+    }
+
+    void DrawStepBar(Session& s)
+    {
+      if (!s.settings.showSteps)
+        return;
+      const auto* vp = ImGui::GetMainViewport();
+      const float top = ImGui::GetFrameHeight() + 14.0f;  // below the toolbar
+      const float height = StepBarHeight(s);
+      ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x, vp->WorkPos.y + top));
+      ImGui::SetNextWindowSize(ImVec2(vp->WorkSize.x, height));
+      ImGui::SetNextWindowViewport(vp->ID);
+      ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10, 8));
+      ImGui::Begin("##steps", nullptr,
+                   ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                       ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBringToFrontOnFocus);
+      ImGui::PopStyleVar();
+
+      const bool done[kStepCount] = {HasFootage(s), false, CameraKeyCount(s) > 0, false,
+                                     Capture::GetProgress().state == Capture::State::Done};
+      // Without a choice the step bar points at the first thing left to do.
+      const int suggested = !done[0] ? 0 : !done[2] ? 2 : 4;
+      const int current = ui.step >= 0 ? ui.step : suggested;
+      for (int i = 0; i < kStepCount; ++i)
+      {
+        if (i > 0)
+        {
+          ImGui::SameLine(0.0f, 2.0f);
+          ImGui::TextDisabled("%s", Icons::FORWARD);
+          ImGui::SameLine(0.0f, 2.0f);
+        }
+        const bool active = i == current && ui.step >= 0;
+        const bool hint = i == current && ui.step < 0;
+        if (active)
+          ImGui::PushStyleColor(ImGuiCol_Button, CurrentPalette().accent);
+        else if (hint)
+          ImGui::PushStyleColor(ImGuiCol_Button, CurrentPalette().accentSoft);
+        char label[96];
+        std::snprintf(label, sizeof(label), "%d  %s %s%s##step%d", i + 1, kSteps[i].icon, kSteps[i].title,
+                      done[i] ? (std::string("  ") + Icons::CHECK).c_str() : "", i);
+        if (ImGui::Button(label))
+          ApplyStep(s, i);
+        if (active || hint)
+          ImGui::PopStyleColor();
+        ImGui::SetItemTooltip("%s", kSteps[i].tooltip);
+      }
+      ImGui::SameLine(0.0f, 18.0f);
+      ImGui::TextDisabled("|");
+      ImGui::SameLine(0.0f, 12.0f);
+      StepGuidance(s, current);
       ImGui::End();
     }
 
@@ -1911,6 +2146,11 @@ namespace IW4Iris::Editor
       }
       else
       {
+        if (ImGui::Checkbox("Also write camera & motion tracks (After Effects, Blender)", &s.project.exports.withRecording))
+          s.Commit("Change motion track export");
+        ImGui::SetItemTooltip("Next to the footage: <name>.jsx builds an After Effects comp with the footage, the camera of\n"
+                              "every frame and nulls on the players; <name>.iw4cam.json is the same for Blender.\n"
+                              "What is tracked: Export panel.");
         ImGui::BeginDisabled(iris::HasErrors(ui.issues));
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.18f, 0.20f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.70f, 0.22f, 0.25f, 1.0f));
@@ -1936,6 +2176,9 @@ namespace IW4Iris::Editor
                               static_cast<long long>(progress.clockDriftMs));
           if (ImGui::SmallButton("Open folder"))
             ShellExecuteW(nullptr, L"open", std::filesystem::path(progress.outputPath).parent_path().wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+          if (progress.state == Capture::State::Done && !MotionTracks::LastWritten().empty())
+            ImGui::TextDisabled("Motion tracks: %s (After Effects: File > Scripts > Run Script File)",
+                                MotionTracks::LastWritten().c_str());
         }
       }
       ImGui::End();
@@ -2096,8 +2339,44 @@ namespace IW4Iris::Editor
         ImGui::End();
         return;
       }
-      ImGui::Combo("Format", &ui.exportFormat, "Blender (camera JSON + importer add-on)\0After Effects (.jsx)\0CSV\0");
       auto& e = s.project.exports;
+      // Every recording writes its motion tracks next to the footage.
+      ImGui::PushFont(BoldFont(), 0.0f);
+      ImGui::TextUnformatted("With every recording");
+      ImGui::PopFont();
+      bool changed = ImGui::Checkbox("Write camera and motion tracks next to the footage", &e.withRecording);
+      ImGui::SetItemTooltip("<name>.jsx: run it in After Effects (File > Scripts > Run Script File) to get a comp with the\n"
+                            "footage, the camera of every frame and a null for every tracked point.\n"
+                            "<name>.iw4cam.json: the camera and empties for Blender (IW4Iris add-on).\n"
+                            "<name>.tracks.csv: every tracked point, in the world and on the picture.");
+      ImGui::BeginDisabled(!e.withRecording);
+      changed |= ImGui::Checkbox("Players' eyes", &e.trackPlayers);
+      ImGui::SameLine();
+      changed |= ImGui::Checkbox("Players' feet", &e.trackFeet);
+      ImGui::SameLine();
+      changed |= ImGui::Checkbox("Characters", &e.trackActors);
+      changed |= ImGui::Checkbox("3D nulls", &e.tracks3d);
+      ImGui::SetItemTooltip("Nulls in the camera's 3D space: parent 3D layers to them.");
+      ImGui::SameLine();
+      changed |= ImGui::Checkbox("2D nulls", &e.tracks2d);
+      ImGui::SetItemTooltip("Nulls at the exact picture position of each point: parent 2D layers (text, effects) to them.");
+      ImGui::EndDisabled();
+      if (changed)
+        s.Commit("Change motion track export");
+      if (const auto last = MotionTracks::LastWritten(); !last.empty())
+      {
+        ImGui::TextDisabled("Last: %s", last.c_str());
+        if (ImGui::SmallButton("Open its folder"))
+        {
+          const std::filesystem::path last8(std::u8string(last.begin(), last.end()));
+          ShellExecuteW(nullptr, L"open", last8.parent_path().wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        }
+      }
+      ImGui::Separator();
+      ImGui::PushFont(BoldFont(), 0.0f);
+      ImGui::TextUnformatted("The camera alone, without recording");
+      ImGui::PopFont();
+      ImGui::Combo("Format", &ui.exportFormat, "Blender (camera JSON + importer add-on)\0After Effects (.jsx)\0CSV\0");
       DragDouble("Units per metre", &e.unitsPerMetre, 0.1f, 1.0, 1000.0, "%.3f");
       HelpMarker("IW4 units are treated as inches (39.37 per metre).");
       if (ui.exportFormat == 1)
@@ -2338,6 +2617,7 @@ namespace IW4Iris::Editor
       c |= ImGui::Checkbox("Show getting-started guide", &u.onboarding);
       c |= ImGui::Checkbox("Open the editor when the game starts (F1 shows / hides it)", &u.showEditorAtStart);
       c |= ImGui::Checkbox("Show the start screen when nothing is loaded", &u.showHome);
+      c |= ImGui::Checkbox("Show the step bar (Footage, Scene, Camera, Look, Render)", &u.showSteps);
       c |= ImGui::Checkbox("Camera path overlay", &u.showPathOverlay);
       c |= ImGui::Checkbox("Camera frustums", &u.showFrustums);
       ImGui::SeparatorText("Free camera");
@@ -2591,7 +2871,7 @@ namespace IW4Iris::Editor
       if (tile(Icons::FILM, "Edit a recorded demo", "Fly cameras through a demo you recorded: camera paths, slow motion, "
                                                     "cuts, look, depth of field. Then render it."))
       {
-        ApplyWorkspace("Cinematic");
+        ApplyStep(s, 0);
         Shown(Panel::Demos) = true;
         ImGui::SetWindowFocus(PanelName(Panel::Demos));
         Notify("Pick a demo in the Demos panel and click Play");
@@ -2601,8 +2881,9 @@ namespace IW4Iris::Editor
       if (tile(Icons::USER, "Create a cinematic on a map", "An offline film set: place characters, props, effects and 3D "
                                                            "titles on any installed map, then film them."))
       {
-        ApplyWorkspace("Director");
+        ApplyStep(s, 0);
         Shown(Panel::Director) = true;
+        ImGui::SetWindowFocus(PanelName(Panel::Director));
         ui.wizardOpen = true;
         ui.wizardStep = 0;
         ui.mapsRequested = false;
@@ -2617,8 +2898,9 @@ namespace IW4Iris::Editor
       if (tile(Icons::MAGIC, "Browse templates", "Ready-made scenes (duel, squad, title card ...) built on a film set of "
                                                 "your choice"))
       {
-        ApplyWorkspace("Director");
+        ApplyStep(s, 0);
         Shown(Panel::Director) = true;
+        ImGui::SetWindowFocus(PanelName(Panel::Director));
         ui.wizardOpen = true;
         ui.wizardStep = 0;
         ui.mapsRequested = false;
@@ -3276,9 +3558,10 @@ namespace IW4Iris::Editor
 
     DrawMenuBar(s);
     DrawToolbar(s);
+    DrawStepBar(s);
 
     const auto* vp = ImGui::GetMainViewport();
-    const float toolbar = ImGui::GetFrameHeight() + 14.0f;
+    const float toolbar = ImGui::GetFrameHeight() + 14.0f + StepBarHeight(s);
     ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x, vp->WorkPos.y + toolbar));
     ImGui::SetNextWindowSize(ImVec2(vp->WorkSize.x, vp->WorkSize.y - toolbar));
     ImGui::SetNextWindowViewport(vp->ID);

@@ -6,3 +6,4 @@ cmake -S "$repo" -B "$repo/build/linux" -DCMAKE_BUILD_TYPE=Debug -DIW4IRIS_BUILD
 cmake --build "$repo/build/linux" --parallel
 "$repo/build/linux/iw4iris_tests"
 python3 -I "$repo/tests/python/test_blender_addon.py"
+node "$repo/tests/js/test_ae_export.js"

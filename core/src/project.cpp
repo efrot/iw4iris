@@ -928,7 +928,13 @@ namespace iris
                  {"export",
                   {{"unitsPerMetre", p.exports.unitsPerMetre},
                    {"blenderKeysOnly", p.exports.blenderIncludeKeysOnly},
-                   {"aeUnitsPerPixel", p.exports.aeUnitsPerPixel}}},
+                   {"aeUnitsPerPixel", p.exports.aeUnitsPerPixel},
+                   {"withRecording", p.exports.withRecording},
+                   {"trackPlayers", p.exports.trackPlayers},
+                   {"trackFeet", p.exports.trackFeet},
+                   {"trackActors", p.exports.trackActors},
+                   {"tracks3d", p.exports.tracks3d},
+                   {"tracks2d", p.exports.tracks2d}}},
                  {"editor", {{"layout", p.editorLayout}, {"workspace", p.workspace}}}};
         if (p.demo)
             doc["demo"] = DemoRefJson(*p.demo);
@@ -1234,6 +1240,12 @@ namespace iris
             p.exports.unitsPerMetre = std::max(1e-6, GetNumber(*it, "unitsPerMetre", p.exports.unitsPerMetre));
             p.exports.blenderIncludeKeysOnly = Get<bool>(*it, "blenderKeysOnly", false);
             p.exports.aeUnitsPerPixel = std::max(1e-6, GetNumber(*it, "aeUnitsPerPixel", 1.0));
+            p.exports.withRecording = Get<bool>(*it, "withRecording", true);
+            p.exports.trackPlayers = Get<bool>(*it, "trackPlayers", true);
+            p.exports.trackFeet = Get<bool>(*it, "trackFeet", false);
+            p.exports.trackActors = Get<bool>(*it, "trackActors", true);
+            p.exports.tracks3d = Get<bool>(*it, "tracks3d", true);
+            p.exports.tracks2d = Get<bool>(*it, "tracks2d", true);
         }
         if (const auto it = doc.find("editor"); it != doc.end() && it->is_object())
         {

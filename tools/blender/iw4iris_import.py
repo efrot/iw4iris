@@ -10,14 +10,16 @@
 #   * lens in mm for the export's sensor width with a horizontal sensor fit,
 #   * focus distance in metres and the f-stop.
 # Every frame is keyed, so the camera matches the recorded frames exactly.
+# Tracked points (players' eyes and feet, characters, fixed points) come in
+# as empties with a location per frame, in a collection "IW4Iris tracks".
 
 bl_info = {
     "name": "IW4Iris camera importer",
     "author": "IW4Iris contributors",
-    "version": (0, 1, 0),
+    "version": (0, 2, 0),
     "blender": (2, 93, 0),
     "location": "File > Import > IW4Iris camera (.iw4cam.json)",
-    "description": "Imports camera animation exported by IW4Iris (Call of Duty: MW2 / IW4x cinematics)",
+    "description": "Imports camera animation and motion tracks exported by IW4Iris (Call of Duty: MW2 / IW4x cinematics)",
     "category": "Import-Export",
 }
 
@@ -86,6 +88,26 @@ def keys(doc, frame_offset=0):
     return result
 
 
+def track_keys(doc, frame_offset=0):
+    """[(name, kind, [(frame, location)])] for the tracked points, if any."""
+    out = []
+    for track in doc.get("tracks", []) or []:
+        frames = [(int(f["frame"]) + frame_offset, tuple(float(v) for v in f["location"]))
+                  for f in track.get("frames", [])]
+        if frames:
+            out.append((str(track.get("name") or "IW4Iris track"), str(track.get("kind", "point")), frames))
+    return out
+
+
+def _linear(owner):
+    anim = getattr(owner, "animation_data", None)
+    if anim and anim.action:
+        curves = getattr(anim.action, "fcurves", None)
+        for curve in curves or []:
+            for point in curve.keyframe_points:
+                point.interpolation = "LINEAR"
+
+
 # ---------------------------------------------------------------- Blender
 
 def import_camera(context, path, frame_offset=0, set_scene=True, link_to_active=False):
@@ -119,14 +141,23 @@ def import_camera(context, path, frame_offset=0, set_scene=True, link_to_active=
             cam_data.dof.keyframe_insert(data_path="aperture_fstop", frame=frame)
 
     # Exact per-frame values: no interpolation between the keys.
-    for anim in (cam.animation_data, cam_data.animation_data):
-        if anim and anim.action:
-            curves = getattr(anim.action, "fcurves", None)
-            if curves is None:
-                continue
-            for curve in curves:
-                for point in curve.keyframe_points:
-                    point.interpolation = "LINEAR"
+    _linear(cam)
+    _linear(cam_data)
+
+    # Tracked points: one empty each, keyed where the point was known.
+    tracks = track_keys(doc, frame_offset)
+    if tracks:
+        collection = bpy.data.collections.new("IW4Iris tracks")
+        context.scene.collection.children.link(collection)
+        for track_name, kind, frames in tracks:
+            empty = bpy.data.objects.new(track_name, None)
+            empty.empty_display_type = "SPHERE" if kind.startswith("player") else "PLAIN_AXES"
+            empty.empty_display_size = 0.15
+            collection.objects.link(empty)
+            for frame, loc in frames:
+                empty.location = loc
+                empty.keyframe_insert(data_path="location", frame=frame)
+            _linear(empty)
 
     if set_scene:
         scene = context.scene
