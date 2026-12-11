@@ -1,0 +1,44 @@
+diff --git a/src/Components/Modules/Threading.cpp b/src/Components/Modules/Threading.cpp
+index ab34cdd..9f033a8 100644
+--- a/src/Components/Modules/Threading.cpp
++++ b/src/Components/Modules/Threading.cpp
+@@ -1,5 +1,16 @@
+ #include "Threading.hpp"
+ 
++// IW4Iris (Components/Modules/IW4Iris): the render clock of a recording, and
++// the demo control that holds a paused or seeking demo's clock.
++namespace IW4Iris::Clock
++{
++  bool Active();
++}
++namespace IW4Iris::DemoControl
++{
++  bool HoldsTime();
++}
++
+ namespace Components
+ {
+   namespace FrameTime
+@@ -116,6 +127,22 @@ namespace Components
+         t = *Game::com_frameTime + m;
+       }
+ 
++      // IW4Iris: while a recording drives the game with its render clock, that
++      // clock moves only when the recording advances it, once per frame and
++      // after this wait. Waiting for it to reach the next frame's time would
++      // wait forever (a demo recording froze here), so the frame starts now.
++      //
++      if (IW4Iris::Clock::Active())
++        t = 0;
++
++      // IW4Iris: a paused demo keeps the timescale near 0, and below 0.1 the
++      // engine asks for timescale x 320 frames per second (at least 1): 'm'
++      // becomes up to 1000 ms and the editor answers once a second. IW4Iris
++      // holds the demo's clock itself, so uncapped frames do not wait for it.
++      //
++      else if (f <= 0 && IW4Iris::DemoControl::HoldsTime())
++        t = *Game::com_frameTime + 1;
++
+       // Select/Sleep resolution is often too coarse (>1ms) to hit high targets
+       // like 250 FPS reliably. To solve this, we sleep for the bulk of the time
+       // but spin for the final 2ms to wake up exactly when we need to.

@@ -696,18 +696,21 @@ namespace IW4Iris::Runtime
       Editor::Initialize();
       imguiContext = true;
     }
-    if (window != uiWindow)
+    if (window != uiWindow || device != uiDevice)
     {
+      // Loading a demo can recreate the game window and the device (another
+      // fs_game). Both backends keep data on the main viewport, and shutting
+      // either down destroys the platform windows: restarting only the
+      // renderer after the platform left the main viewport without platform
+      // data, and the next frame crashed (ImGui_ImplWin32_GetWindowDpiScale).
+      // Restart both, in ImGui's order: renderer down first, platform up first.
+      if (uiDevice)
+        ImGui_ImplDX9_Shutdown();
       if (uiWindow)
         ImGui_ImplWin32_Shutdown();
       ImGui_ImplWin32_Init(window);
-      uiWindow = window;
-    }
-    if (device != uiDevice)
-    {
-      if (uiDevice)
-        ImGui_ImplDX9_Shutdown();
       ImGui_ImplDX9_Init(device);
+      uiWindow = window;
       uiDevice = device;
     }
 

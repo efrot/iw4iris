@@ -60,6 +60,7 @@ namespace iris
         std::uint32_t clientArchives = 0;
         std::uint32_t gamestates = 0;
         bool reachedEnd = false;        // a clean end marker or end of file
+        std::string mapName;            // from the first gamestate ("mp_favela"); empty if none was found
         std::vector<std::string> warnings;
 
         std::optional<std::int32_t> FirstServerTime() const;
@@ -76,6 +77,12 @@ namespace iris
     using DecompressFn = std::function<int(const unsigned char* in, unsigned char* out, int inSize, int outSize)>;
 
     DemoIndex ScanDemo(const std::vector<unsigned char>& bytes, const DecompressFn& decompress);
+    // The map a demo plays on, read from its first gamestate (the server
+    // info's "mapname"). Reads only the records before it, so it is quick
+    // even for long demos. nullopt (with a reason) if the file cannot be read
+    // or names no map.
+    std::optional<std::string> ReadDemoMapName(const std::filesystem::path& file, const DecompressFn& decompress,
+                                               std::string* error = nullptr);
     std::optional<DemoIndex> ScanDemoFile(const std::filesystem::path& file, const DecompressFn& decompress,
                                           std::string* error = nullptr);
 

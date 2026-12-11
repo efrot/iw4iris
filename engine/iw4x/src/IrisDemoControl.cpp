@@ -8,6 +8,9 @@
 #include <iris/demo.hpp>
 #include <iris/sync.hpp>
 
+#include <algorithm>
+#include <cctype>
+#include <chrono>
 #include <cmath>
 #include <thread>
 
@@ -16,7 +19,12 @@ namespace IW4Iris::DemoControl
   namespace
   {
     constexpr const char* kTempFolder = "iw4iris";
-    constexpr int kSeekChunkMs = 500;    // realtime advanced per frame while seeking forward
+    // Demo time read per frame while seeking forward: it grows while frames
+    // stay quick and shrinks when reading the demo makes them slow, so the
+    // editor keeps answering during a long seek.
+    constexpr int kSeekChunkMinMs = 250;
+    constexpr int kSeekChunkMaxMs = 8000;
+    constexpr double kSeekFrameBudget = 0.025;  // seconds per frame
     constexpr int kSeekToleranceMs = 25;
 
     double speed = 1.0;
@@ -32,6 +40,14 @@ namespace IW4Iris::DemoControl
     std::string currentDemo;
     std::filesystem::path currentFile;
 
+    // A demo waiting for the main menu (see Play): the session before it is
+    // being left. Started once the menu has settled.
+    bool pendingStart = false;
+    int pendingSettledFrames = 0;
+    std::chrono::steady_clock::time_point pendingSince;
+    constexpr int kPendingSettleFrames = 30;
+    constexpr double kPendingTimeoutSeconds = 20.0;
+
     enum class Seek
     {
       Idle,
@@ -40,6 +56,25 @@ namespace IW4Iris::DemoControl
     } seek = Seek::Idle;
     double seekTarget = 0.0;
     int seekFrames = 0;
+    int seekChunkMs = 1000;
+    std::chrono::steady_clock::time_point seekLastFrame;
+
+    void StartCurrentDemo()
+    {
+      Engine::Execute("iw4iris_demo \"" + currentDemo + "\"");
+    }
+
+    // "maps/mp/mp_favela.d3dbsp" and "mp_favela" -> "mp_favela".
+    std::string BaseMapName(std::string_view name)
+    {
+      if (const auto slash = name.find_last_of("/\\"); slash != std::string_view::npos)
+        name.remove_prefix(slash + 1);
+      if (const auto dot = name.find('.'); dot != std::string_view::npos)
+        name = name.substr(0, dot);
+      std::string out(name);
+      std::transform(out.begin(), out.end(), out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+      return out;
+    }
 
     float MinTimescale()
     {
@@ -147,6 +182,13 @@ namespace IW4Iris::DemoControl
       }
     }
 
+    // The map it plays on (from its gamestate), to know whether the loaded
+    // map can stay.
+    std::string mapError;
+    const auto mapName = iris::ReadDemoMapName(demo, Utils::Huffman::Decompress, &mapError);
+    if (!mapName)
+      Log::Warn("Demo map not known ({}): the game leaves the current session first", mapError);
+
     auto stem = demo.stem().string();
     firstServerTime.reset();
     clock.reset();
@@ -162,14 +204,39 @@ namespace IW4Iris::DemoControl
       generation = ++s.demoGeneration;
     }
     ScanIndexAsync(demo, generation);
-    Log::Info("Playing demo {}", demo.string());
-    Engine::Execute("demo " + currentDemo);
+    // The engine's "demo" command, while a demo plays, keeps the loaded map
+    // and only restarts the cgame on it. That is right for a demo of the same
+    // map (a backward seek, another angle of the match, quick), but a demo of
+    // another map then ran on the wrong one and crashed the game in its
+    // physics code. Then the session is left first, and Update starts the
+    // demo once the main menu is back (the way a demo started from the menu
+    // loads its map).
+    const bool sameMap = Engine::IsDemoPlaying() && Engine::IsCgameReady() && mapName &&
+                         BaseMapName(*mapName) == BaseMapName(Engine::MapName());
+    pendingStart = false;
+    if (Engine::IsFrontendReady() || sameMap)
+    {
+      Log::Info("Playing demo {}{}", demo.string(), sameMap ? " (same map: restarted in place)" : "");
+      StartCurrentDemo();
+    }
+    else
+    {
+      pendingStart = true;
+      pendingSettledFrames = 0;
+      pendingSince = std::chrono::steady_clock::now();
+      const bool inSession = Engine::IsDemoPlaying() || Engine::ConnectionState() > Game::CA_DISCONNECTED ||
+                             Engine::IsServerRunning();
+      Log::Info("Playing demo {} ({}) once the main menu is back", demo.string(), mapName ? *mapName : "map not known");
+      if (inSession)
+        Engine::Execute("disconnect");
+    }
     return true;
   }
 
   void Stop()
   {
     ReleaseTime();
+    pendingStart = false;
     Engine::Execute("disconnect");
   }
 
@@ -225,6 +292,8 @@ namespace IW4Iris::DemoControl
     // seekTarget is in the demo's own time (since its first snapshot).
     seekTarget = std::max(0.0, sceneTime - SceneShift());
     seekFrames = 0;
+    seekChunkMs = 1000;
+    seekLastFrame = {};
     if (HasScene() && seekTarget * 1000.0 >= (Engine::ClientServerTime() - *firstServerTime) - kSeekToleranceMs)
     {
       seek = Seek::Forward;
@@ -235,7 +304,7 @@ namespace IW4Iris::DemoControl
       seek = Seek::Restart;
       firstServerTime.reset();
       Log::Info("Seeking backwards to {:.3f} s: restarting the demo", seekTarget);
-      Engine::Execute("demo " + currentDemo);
+      StartCurrentDemo();
     }
     return true;
   }
@@ -271,6 +340,11 @@ namespace IW4Iris::DemoControl
     return paused;
   }
 
+  bool HoldsTime()
+  {
+    return (paused || seek != Seek::Idle) && Engine::IsDemoPlaying();
+  }
+
   void Step(double seconds)
   {
     if (!paused)
@@ -292,6 +366,29 @@ namespace IW4Iris::DemoControl
 
   void Update()
   {
+    if (pendingStart)
+    {
+      // Start the demo once the main menu has settled: leaving a demo of a
+      // modded server switches the mod folder back (the game reloads its
+      // files), so a moment of quiet is waited for, as the Director does
+      // before a film set's map.
+      const bool settled = Engine::ConnectionState() <= Game::CA_DISCONNECTED && !Engine::IsDemoPlaying() &&
+                           !Engine::IsServerRunning();
+      pendingSettledFrames = settled ? pendingSettledFrames + 1 : 0;
+      const double waited = std::chrono::duration<double>(std::chrono::steady_clock::now() - pendingSince).count();
+      const bool ready = pendingSettledFrames >= kPendingSettleFrames && Engine::IsFrontendReady();
+      const bool timedOut = pendingSettledFrames >= kPendingSettleFrames && waited > kPendingTimeoutSeconds;
+      if (ready || timedOut)
+      {
+        pendingStart = false;
+        if (timedOut && !ready)
+          Log::Warn("The main menu did not report ready after {:.0f} s: starting the demo anyway", waited);
+        Log::Info("Main menu reached: starting {}", currentDemo);
+        StartCurrentDemo();
+      }
+      return;
+    }
+
     if (!Engine::IsDemoPlaying())
     {
       if (seek == Seek::Restart)
@@ -339,15 +436,32 @@ namespace IW4Iris::DemoControl
       {
         seek = Seek::Idle;
         if (paused)
+        {
           pausedRealtime = Engine::Realtime();
+          ApplyTimescale(MinTimescale());
+        }
         else
           ApplyTimescale(speed);
         if (seekFrames > 20000)
           Log::Warn("Seek gave up before reaching {:.3f} s", seekTarget);
         break;
       }
-      ApplyTimescale(MinTimescale());
-      Engine::SetRealtime(Engine::Realtime() + std::min(remaining, kSeekChunkMs));
+      // Read ahead at the normal timescale. (It used to be held near 0 here:
+      // below a timescale of 0.1 the engine limits itself to timescale x 320
+      // frames per second, at least 1, so a seek to a few minutes in took
+      // minutes and the editor answered about once a second.)
+      ApplyTimescale(1.0);
+      const auto frameStart = std::chrono::steady_clock::now();
+      if (seekLastFrame != std::chrono::steady_clock::time_point{})
+      {
+        const double took = std::chrono::duration<double>(frameStart - seekLastFrame).count();
+        if (took < kSeekFrameBudget * 0.5)
+          seekChunkMs = std::min(seekChunkMs * 2, kSeekChunkMaxMs);
+        else if (took > kSeekFrameBudget * 2.0)
+          seekChunkMs = std::max(seekChunkMs / 2, kSeekChunkMinMs);
+      }
+      seekLastFrame = frameStart;
+      Engine::SetRealtime(Engine::Realtime() + std::min(remaining, seekChunkMs));
       if (paused)
         pausedRealtime = Engine::Realtime();
       break;

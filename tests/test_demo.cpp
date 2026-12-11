@@ -128,6 +128,71 @@ TEST_CASE("demo: scans snapshot times and checkpoints")
     const auto bad = ScanDemo(truncated, Utils::Huffman::Decompress);
     CHECK(!bad.warnings.empty());
 }
+
+namespace
+{
+    // A gamestate message: the op, the command sequence, then configstrings
+    // around the server info (the real ones are bit-packed between them).
+    std::vector<unsigned char> GamestatePayload(const std::string& serverInfo)
+    {
+        std::vector<unsigned char> p;
+        p.push_back(1);  // svc_gamestate
+        PutInt(p, 3);
+        for (int i = 0; i < 12; ++i)
+            p.push_back(static_cast<unsigned char>(0x80 | i));
+        p.insert(p.end(), serverInfo.begin(), serverInfo.end());
+        p.push_back(0);
+        const char* next = "mp_highrise_load";
+        p.insert(p.end(), next, next + std::strlen(next) + 1);
+        p.push_back(6);  // svc_EOF
+        return p;
+    }
+}
+
+TEST_CASE("demo: reads the map from the first gamestate")
+{
+    namespace fs = std::filesystem;
+    std::vector<unsigned char> file;
+    const auto add = [&](const std::vector<unsigned char>& r) { file.insert(file.end(), r.begin(), r.end()); };
+    add(MakeNetworkRecord(1, 0,
+                          GamestatePayload("\\g_gametype\\sd\\gamename\\IW4\\mapname\\mp_highrise\\protocol\\153"),
+                          Utils::Huffman::Compress));
+    add(ClientArchive());
+    add(MakeNetworkRecord(2, 1, SnapshotPayload(41000, false), Utils::Huffman::Compress));
+
+    const auto index = ScanDemo(file, Utils::Huffman::Decompress);
+    CHECK(index.gamestates == 1);
+    CHECK(index.mapName == "mp_highrise");
+    CHECK(index.snapshots.size() == 1);
+
+    const fs::path dir = fs::temp_directory_path() / "iw4iris-test-demo-map";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    const auto write = [&](const char* name, const std::vector<unsigned char>& bytes) {
+        std::ofstream(dir / name, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()),
+                                                          static_cast<std::streamsize>(bytes.size()));
+        return dir / name;
+    };
+    std::string error;
+    CHECK(ReadDemoMapName(write("a.dm_13", file), Utils::Huffman::Decompress, &error) == std::string("mp_highrise"));
+
+    // The last key of the server info (no trailing backslash) works too.
+    std::vector<unsigned char> last = MakeNetworkRecord(1, 0, GamestatePayload("\\protocol\\153\\mapname\\mp_favela"),
+                                                        Utils::Huffman::Compress);
+    CHECK(ReadDemoMapName(write("b.dm_13", last), Utils::Huffman::Decompress) == std::string("mp_favela"));
+
+    // No map key, a value that is no map name, no gamestate, no file: nothing.
+    error.clear();
+    const auto none = MakeNetworkRecord(1, 0, GamestatePayload("\\g_gametype\\sd"), Utils::Huffman::Compress);
+    CHECK(!ReadDemoMapName(write("c.dm_13", none), Utils::Huffman::Decompress, &error));
+    CHECK(!error.empty());
+    const auto odd = MakeNetworkRecord(1, 0, GamestatePayload("\\mapname\\mp rust"), Utils::Huffman::Compress);
+    CHECK(!ReadDemoMapName(write("d.dm_13", odd), Utils::Huffman::Decompress));
+    const auto snapshotOnly = MakeNetworkRecord(1, 0, SnapshotPayload(41000, true), Utils::Huffman::Compress);
+    CHECK(!ReadDemoMapName(write("e.dm_13", snapshotOnly), Utils::Huffman::Decompress));
+    CHECK(!ReadDemoMapName(dir / "missing.dm_13", Utils::Huffman::Decompress, &error));
+    fs::remove_all(dir);
+}
 #endif
 
 TEST_CASE("demo: unknown records stop the scan with a warning")

@@ -45,6 +45,27 @@ namespace iris
                 b.push_back(static_cast<unsigned char>((u >> (8 * i)) & 0xFF));
         }
 
+        // The "mapname" of the server info inside a gamestate message. The
+        // configstrings are byte-aligned text after the op, so the key can be
+        // found without decoding the bit-packed parts around it.
+        std::string GamestateMapName(const unsigned char* data, std::size_t size)
+        {
+            constexpr std::string_view key = "\\mapname\\";
+            const std::string_view text(reinterpret_cast<const char*>(data), size);
+            const auto at = text.find(key);
+            if (at == std::string_view::npos)
+                return {};
+            std::string name;
+            for (auto i = at + key.size(); i < text.size() && text[i] != '\\' && text[i] != '\0'; ++i)
+            {
+                const auto c = static_cast<unsigned char>(text[i]);
+                if (!(std::isalnum(c) || c == '_' || c == '-') || name.size() >= 63)
+                    return {};
+                name.push_back(static_cast<char>(c));
+            }
+            return name;
+        }
+
         std::string Lower(std::string_view s)
         {
             std::string out(s);
@@ -190,7 +211,11 @@ namespace iris
                         break;
                     }
                     if (op == svc_gamestate)
+                    {
                         ++index.gamestates;
+                        if (index.mapName.empty())
+                            index.mapName = GamestateMapName(message.data() + m, static_cast<std::size_t>(size) - m);
+                    }
                     // gamestate, configstring and matchdata carry bit-packed data
                     // whose length is not known without decoding them: the rest
                     // of the message is skipped.
@@ -248,6 +273,70 @@ namespace iris
         }
         std::vector<unsigned char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         return ScanDemo(bytes, decompress);
+    }
+
+    std::optional<std::string> ReadDemoMapName(const std::filesystem::path& file, const DecompressFn& decompress,
+                                               std::string* error)
+    {
+        const auto fail = [&](std::string reason) -> std::optional<std::string> {
+            if (error)
+                *error = std::move(reason);
+            return std::nullopt;
+        };
+        std::ifstream in(file, std::ios::binary);
+        if (!in)
+            return fail("cannot open " + file.string());
+        if (!decompress)
+            return fail("no decompressor");
+        std::vector<unsigned char> record, message(kMaxMessage);
+        // The gamestate is the first network message; a few records of slack.
+        for (int records = 0; records < 16; ++records)
+        {
+            char type = 0;
+            if (!in.read(&type, 1))
+                break;
+            if (type == 1)
+            {
+                // IW4x client archive (see ScanDemo).
+                std::vector<unsigned char> archive(56);
+                if (!in.read(reinterpret_cast<char*>(archive.data()), 56))
+                    break;
+                std::size_t lp = archive.size() - 4;
+                std::int32_t locationSelection = 0;
+                ReadInt32(archive, lp, locationSelection);
+                if (locationSelection != 0)
+                    in.ignore(12);
+                continue;
+            }
+            if (type != 0)
+                break;
+            std::vector<unsigned char> header(8);
+            if (!in.read(reinterpret_cast<char*>(header.data()), 8))
+                break;
+            std::size_t hp = 0;
+            std::int32_t sequence = 0, length = 0;
+            ReadInt32(header, hp, sequence);
+            ReadInt32(header, hp, length);
+            if (length == -1 || sequence == -1 || length < 4 || length > kMaxMessage)
+                break;
+            record.resize(static_cast<std::size_t>(length));
+            if (!in.read(reinterpret_cast<char*>(record.data()), length))
+                break;
+            const int size = decompress(record.data() + 4, message.data(), length - 4, kMaxMessage);
+            if (size <= 0)
+                continue;
+            std::size_t m = 0;
+            while (m < static_cast<std::size_t>(size) && message[m] == svc_nop)
+                ++m;
+            if (m < static_cast<std::size_t>(size) && message[m] == svc_gamestate)
+            {
+                auto name = GamestateMapName(message.data() + m + 1, static_cast<std::size_t>(size) - m - 1);
+                if (name.empty())
+                    return fail("the demo's gamestate names no map");
+                return name;
+            }
+        }
+        return fail("no gamestate at the start of " + file.string());
     }
 
     std::vector<unsigned char> MakeNetworkRecord(std::int32_t sequence, std::int32_t reliableAcknowledge,

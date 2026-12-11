@@ -1,6 +1,7 @@
 // IW4Iris — Cinematic Studio for IW4x
 // Copyright (C) 2026 IW4Iris contributors. Licensed under GPL-3.0-or-later.
 #include "Engine.hpp"
+#include "../FastFiles.hpp"
 #include "Log.hpp"
 
 #include <algorithm>
@@ -87,6 +88,28 @@ namespace IW4Iris::Engine
   int ConnectionState()
   {
     return static_cast<int>(Game::CL_GetLocalClientConnectionState(0));
+  }
+
+  bool IsServerRunning()
+  {
+    return Game::sv_running && *Game::sv_running && (*Game::sv_running)->current.enabled;
+  }
+
+  bool IsFrontendReady()
+  {
+    return Game::CL_GetLocalClientConnectionState(0) == Game::CA_DISCONNECTED && !IsDemoPlaying() &&
+           !IsServerRunning() && Components::FastFiles::Ready() && Game::DB_IsZoneLoaded("ui_mp");
+  }
+
+  void PlayDemoNow(const std::string& name)
+  {
+    auto* clc = Game::clientConnections;
+    if (clc->demoplaying && clc->demofile > 0)
+    {
+      Game::FS_FCloseFile(clc->demofile);
+      clc->demofile = 0;
+    }
+    Components::Command::Execute("demo \"" + name + "\"", true);
   }
 
   std::string DemoName()

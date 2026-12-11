@@ -4,6 +4,7 @@
 #include "../Window.hpp"
 #include "Capture.hpp"
 #include "Director.hpp"
+#include "Engine.hpp"
 #include "Log.hpp"
 #include "Runtime.hpp"
 #include "Session.hpp"
@@ -57,6 +58,16 @@ namespace Components
       std::string error;
       if (!::IW4Iris::Capture::Start(project, project.recording, &error))
         Logger::Print("iw4iris_record: {}\n", error);
+    });
+    // Demo control queues its demo starts here, so they run in the command
+    // buffer like a typed "demo" (see Engine::PlayDemoNow).
+    Command::Add("iw4iris_demo", [](const Command::Params* params) {
+      if (params->size() < 2)
+      {
+        Logger::Print("usage: iw4iris_demo <demo>\n");
+        return;
+      }
+      ::IW4Iris::Engine::PlayDemoNow(params->get(1));
     });
     Command::Add("iw4iris_status", [] {
       const auto p = ::IW4Iris::Capture::GetProgress();

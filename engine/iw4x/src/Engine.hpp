@@ -25,6 +25,16 @@ namespace IW4Iris::Engine
   bool IsCgameReady();        // cgame initialised and the client active
   bool IsDemoPlaying();
   int ConnectionState();      // Game::connstate_t
+  bool IsServerRunning();     // a local server runs (a film set); the engine plays no demo then
+  // The main menu is up and settled enough to start a demo from: no session,
+  // no local server, the frontend's fast file (ui_mp) loaded, nothing loading.
+  bool IsFrontendReady();
+  // Starts a demo now; called from a console command (inside the command
+  // buffer, where the engine's own commands run). The engine's "demo"
+  // command opens the new file without closing the one that plays (one file
+  // handle lost per restart, and the game has few), so that one is closed
+  // first.
+  void PlayDemoNow(const std::string& name);
   std::string DemoName();     // clientConnections->demoName (no extension)
   std::string MapName();      // clientActive_t::mapname
 

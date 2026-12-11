@@ -1,0 +1,110 @@
+diff --git a/src/Components/Modules/Theatre.cpp b/src/Components/Modules/Theatre.cpp
+index d85f4a51..61d21e38 100644
+--- a/src/Components/Modules/Theatre.cpp
++++ b/src/Components/Modules/Theatre.cpp
+@@ -252,6 +252,11 @@ namespace
+     }
+   }
+ 
++  // IW4Iris: the server command sequence of the last gamestate message. The
++  // command buffer slots up to it hold commands of an earlier connection or
++  // playback.
++  int gamestateCommandSequence = 0;
++
+   int MSG_ReadLongStub1(Game::msg_t* msg)
+   {
+     const auto reliableAcknowledge = MSG_ReadBytes<4, false>(msg);
+@@ -265,6 +270,14 @@ namespace
+     const auto serverCommandSequence = MSG_ReadBytes<4, true>(msg);
+ 
+     UpdateScrambleBuffer(Game::clientConnections->reliableAcknowledge + (serverCommandSequence << 8));
++    gamestateCommandSequence = serverCommandSequence;
++    return serverCommandSequence;
++  }
++
++  int CL_ParseGamestate_ReadCommandSequence(Game::msg_t* msg)
++  {
++    const auto serverCommandSequence = Game::MSG_ReadLong(msg);
++    gamestateCommandSequence = serverCommandSequence;
+     return serverCommandSequence;
+   }
+ 
+@@ -302,10 +315,47 @@ namespace
+     {
+       if (lastExecutedServerCommand == 0)
+       {
++        // IW4Iris: the backlog of a demo that starts (or restarts) holds the
++        // configstring changes ("d <index> <value>") made after the gamestate
++        // message: a demo recorded from the start of a match sets the map's
++        // vision right after a gamestate that still has the previous match's
++        // end ("mpOutro", black and white). Skipping the whole backlog kept
++        // that vision for the whole demo. Configstrings are state, not events:
++        // keep them, in order, and drop only the other (past) commands.
++        auto keptConfigStrings = false;
++        if constexpr (!STEAM_DEMO)
++        {
++          const auto bufferSize = static_cast<int>(std::ssize(clc->serverCommands));
++          for (auto i = std::max(1, serverCommandSequence - bufferSize + 1); i <= serverCommandSequence; ++i)
++          {
++            auto* command = clc->serverCommands[i & (bufferSize - 1)];
++            if (i > gamestateCommandSequence && command[0] == 'd' && command[1] == ' ')
++            {
++              keptConfigStrings = true;
++            }
++            else
++            {
++              command[0] = '\0';
++            }
++          }
++        }
++
+         // Update the old server command sequences, otherwise we may be executing old server commands when rewinding
+         // this would ignore command strings if they were to be included in the gamestate message
+-        clc->lastExecutedServerCommand = serverCommandSequence;
+-        cgs->serverCommandSequence = serverCommandSequence;
++        if (!keptConfigStrings)
++        {
++          clc->lastExecutedServerCommand = serverCommandSequence;
++          cgs->serverCommandSequence = serverCommandSequence;
++        }
++        else if (Game::clientUIActives[0].cgameInitialized)
++        {
++          // A running cgame takes them now, as the fast-forward path below
++          // does: left for its next snapshot, a seek that reads many packets
++          // in one frame overwrites them in the 128 command slots.
++          Game::CG_ExecuteNewServerCommands(0, serverCommandSequence);
++        }
++        // Otherwise the cgame starts at lastExecutedServerCommand (0) and runs
++        // them with its first snapshot.
+ 
+         // Reset the viewmodel otherwise it may be hidden for a short while when rewinding
+         auto* cg = Game::cgArray;
+@@ -331,10 +381,10 @@ namespace
+         }
+ 
+         Game::CG_ExecuteNewServerCommands(0, serverCommandSequence);
+-      }
+ 
+-      assert(cgs->serverCommandSequence == clc->serverCommandSequence
+-        && clc->lastExecutedServerCommand == clc->serverCommandSequence);
++        assert(cgs->serverCommandSequence == clc->serverCommandSequence
++          && clc->lastExecutedServerCommand == clc->serverCommandSequence);
++      }
+     }
+   }
+ }
+@@ -829,12 +879,14 @@ namespace Components
+     }
+     else if (Flags::HasFlag("retaildemo"))
+     {
++      Utils::Hook(0x5AC28D, CL_ParseGamestate_ReadCommandSequence, HOOK_CALL).install()->quick(); // CL_ParseGamestate
+       Utils::Hook(0x5950A8, CL_GetSnapshotStub<SNAPSHOT_FIX_RETAIL>, HOOK_CALL).install()->quick();
+ 
+       Utils::Hook(0x5A9CE8, CL_ReadDemoNetworkPacketStub<false>, HOOK_JUMP).install()->quick();
+     }
+     else
+     {
++      Utils::Hook(0x5AC28D, CL_ParseGamestate_ReadCommandSequence, HOOK_CALL).install()->quick(); // CL_ParseGamestate
+       Utils::Hook(0x5950A8, CL_GetSnapshotStub<SNAPSHOT_FIX_NONE>, HOOK_CALL).install()->quick();
+ 
+       Utils::Hook(0x5A9CE8, CL_ReadDemoNetworkPacketStub<false>, HOOK_JUMP).install()->quick();

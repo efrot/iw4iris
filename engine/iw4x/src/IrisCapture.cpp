@@ -326,7 +326,6 @@ namespace IW4Iris::Capture
     void RestoreGame()
     {
       Clock::End();
-      Engine::Restore("com_maxfps");
       Engine::Restore("timescale");
     }
 
@@ -848,10 +847,16 @@ namespace IW4Iris::Capture
       // Switch to the render clock. Every game frame from here on advances
       // the scene by a whole, exact step; this one brings it to the first
       // warm-up frame.
+      Log::Info("Capture: warm-up begins (demo {}, scene {:.3f} s, first scene ms {}, pre-advance {} ms, demo base {}, "
+                "client server time {}, {} steps)",
+                demo, demo ? DemoControl::SceneTime() : 0.0, steps.firstSceneMs, preAdvance, demoBase,
+                Engine::ClientServerTime(), steps.stepMs.size());
       DemoControl::SetPaused(false);
       DemoControl::SetSpeed(1.0);
       Engine::OverrideFloat("timescale", 1.0f);
-      Engine::OverrideInt("com_maxfps", 0);
+      // com_maxfps is left alone: with the render clock active IW4x's frame
+      // wait does not wait (patch 0002), and an archived dvar changed here
+      // stayed 0 in the player's config when the game was closed mid-recording.
       Clock::Begin();
       Clock::Advance(static_cast<std::int32_t>(preAdvance));
       mainFrame = 0;

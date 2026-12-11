@@ -34,7 +34,9 @@ declares and uses it.
 | Call site 0x486DEC (`R_EndDobjScene` in `CG_DrawActiveFrame`) | hooked by IW4x `Rumble::CG_SetRumbleReceiver`, which reads `refdef.view.org` | where the view is overridden (via the patch) | see above; FX culling and view-model placement happen earlier and still use the game's view |
 | `Game::clients` (`clientActive_t`, 0xB2C698) `.serverTime`, `.snap.serverTime`, `.mapname` | `Game/Client.cpp`, `Theatre.cpp` (`AdjustTimeDelta`) | demo time, map name | — |
 | `Game::cls` (`clientStatic_t`, 0xA7FE90) `.realtime` | `Game/Client.cpp`, `Theatre.cpp` | pause (hold) and forward seek (advance) | that holding / advancing it pauses / skips demo playback |
-| `Game::clientConnections` (0xA1E878) `.demoplaying`, `.demoName`, `.serverAddress` | `Theatre.cpp` (`AssertOffset(... demoplaying, 0x40194)`) | demo state, offline session check | — |
+| `Game::clientConnections` (0xA1E878) `.demoplaying`, `.demoName`, `.serverAddress`, `.demofile` | `Theatre.cpp` (`AssertOffset(... demoplaying, 0x40194)`) | demo state, offline session check; the demo file handle closed before a demo restarts (the engine's `demo` command does not close it) | — |
+| `Game::FS_FCloseFile` | `Game/FileSystem.hpp`; `ClientCommand.cpp`, `Debug.cpp` | closing the playing demo's file before a restart | — |
+| `Game::sv_running`, `Game::DB_IsZoneLoaded`, `Components::FastFiles::Ready` | `Game/Dvars.cpp`, `Game/Database.cpp`; `Dedicated.cpp`, `QuickPatch.cpp`, `AssetHandler.cpp` | whether the main menu is back (`ui_mp` loaded, nothing loading, no local server) before a demo of another map starts | — |
 | `Game::cg_entitiesArray` (0x8F3CA8) `.entity.pose.origin`, `.nextValid`, `.nextState.eType` | `Game/Client.cpp` (`CG_GetEntity`) | orbit / follow targets, player list | that `pose.origin` is the interpolated origin |
 | `Game::CL_GetClientName` (0x4563D0) | `Game/Client.cpp` | player names | — |
 | `Game::CL_IsCgameInitialized` (0x43EB20), `CL_GetLocalClientConnectionState` | `Game/Client.cpp`, `Discord.cpp` | readiness | — |
@@ -50,7 +52,7 @@ declares and uses it.
 | `Renderer::OnBackendFrame`, `OnDeviceRecoveryBegin/End`, `Width/Height` | `Renderer.cpp` (stub in `RB_SwapBuffers` before `Present`) | editor drawing, back-buffer capture, device reset | that the back buffer holds the finished frame |
 | `Window::OnCreate`, `Window::GetWindow` | `Window.cpp` | editor input | — |
 | `Scheduler` `MAIN`, `RENDERER`, `OnGameShutdown` | `Scheduler.cpp` | per-frame logic, 2D tags, shutdown | — |
-| `Command::Add`, `Command::Execute` | `Command.cpp` | console commands, `demo`, `disconnect` | — |
+| `Command::Add`, `Command::Execute` | `Command.cpp` | console commands, `demo` (run synchronously inside `iw4iris_demo`), `disconnect` | — |
 | `Dedicated::IsEnabled`, `ZoneBuilder::IsEnabled` | | the component stays off on servers / ZoneBuilder | — |
 | `RawMouse::IN_Frame`, `IN_MouseMove`, `IN_RecenterMouse` | `RawMouse.cpp` (wraps every call site) | gated by the patch while the editor has the mouse | — |
 | `Components::GSC::Script::AddFunction` | `GSC/Script.cpp` (names lower-cased; `Common_GetFunctionStub` resolves them) | the Director builtins | that the mod compiles and calls them |

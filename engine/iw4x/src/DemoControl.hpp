@@ -10,7 +10,8 @@
 //   * Pause: holds clientStatic_t::realtime, which drives the client's demo
 //     clock, at the paused value (and the timescale at its minimum).
 //   * Seek forward: advances clientStatic_t::realtime in steps so the client
-//     reads the demo up to the target, as fast as the game can parse it.
+//     reads the demo up to the target, as fast as the game can parse it. The
+//     timescale stays at 1 meanwhile and the step adapts to the frame time.
 //   * Seek backward: there is no engine state to rewind to, so the demo is
 //     restarted (its first snapshot is the checkpoint) and played forward to
 //     the target. Exact, but takes as long as parsing up to the target.
@@ -53,6 +54,12 @@ namespace IW4Iris::DemoControl
 
   void SetPaused(bool paused);
   bool IsPaused();
+  // A paused or seeking demo: IW4Iris holds the demo's clock (pause keeps the
+  // timescale near 0). IW4x's frame wait asks this on the main thread so the
+  // engine's low-timescale frame limit (timescale x 320 FPS, at least 1)
+  // does not slow the editor down to about one frame a second
+  // (patches/0002-iw4iris-render-clock-frame-wait.patch).
+  bool HoldsTime();
   // Advances a paused demo by `seconds` of scene time.
   void Step(double seconds);
   // Playback speed (timescale) while not paused; clamped to the dvar's range.
