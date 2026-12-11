@@ -102,7 +102,7 @@ namespace iris
         bool respawns = false;
         bool joins = false;       // joined and left
         bool trickshots = true;
-        std::string player;       // empty: anyone; else the player or the other one (victim)
+        std::string player{};       // empty: anyone; else the player or the other one (victim)
         bool favouritesOnly = false;
         int minRating = 0;
     };

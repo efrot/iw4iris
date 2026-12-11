@@ -84,7 +84,7 @@ namespace iris
         double hitDecay = 0.4;         // seconds to fall to 37 %
         double hitFrequency = 9.0;     // Hz
         std::vector<std::string> hitMarkerKinds{"kill"};
-        std::string preset;            // the preset it was made from ("" custom)
+        std::string preset{};          // the preset it was made from ("" custom)
         bool operator==(const ShakeSettings&) const = default;
     };
 

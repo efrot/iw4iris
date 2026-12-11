@@ -116,10 +116,10 @@ namespace iris
     // Named eases for the ease menu (applied to the selected keys).
     struct EasePreset
     {
-        std::string_view id;
-        std::string_view name;
-        std::string_view description;
-        Ease ease;
+        std::string_view id{};
+        std::string_view name{};
+        std::string_view description{};
+        Ease ease{};
     };
 
     std::span<const EasePreset> EasePresets();

@@ -66,10 +66,10 @@ namespace iris
     // markers cause hits, and turns the shake on.
     struct ShakePreset
     {
-        std::string_view id;
-        std::string_view name;
-        std::string_view description;
-        ShakeSettings settings;
+        std::string_view id{};
+        std::string_view name{};
+        std::string_view description{};
+        ShakeSettings settings{};
     };
     std::span<const ShakePreset> ShakePresets();
     const ShakePreset* FindShakePreset(std::string_view id);

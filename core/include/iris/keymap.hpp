@@ -19,7 +19,7 @@ namespace iris
     // A key and the modifiers that must be held with it (exactly).
     struct KeyChord
     {
-        std::string key;  // canonical name: "A".."Z", "0".."9", "F1".."F12", "Space", "Left", "Equal", ...
+        std::string key{};  // canonical name: "A".."Z", "0".."9", "F1".."F12", "Space", "Left", "Equal", ...
         bool ctrl = false;
         bool shift = false;
         bool alt = false;
@@ -48,9 +48,9 @@ namespace iris
 
     struct KeyActionInfo
     {
-        std::string_view id;        // stable: saved in settings
-        std::string_view name;      // for the Controls page and the palette
-        std::string_view category;  // File, Edit, Playback, Timeline, Camera, View, Object
+        std::string_view id{};        // stable: saved in settings
+        std::string_view name{};      // for the Controls page and the palette
+        std::string_view category{};  // File, Edit, Playback, Timeline, Camera, View, Object
         KeyContext context = KeyContext::Global;
         bool repeat = false;        // fires again while the key is held
     };
@@ -60,9 +60,9 @@ namespace iris
 
     struct KeymapPreset
     {
-        std::string_view id;
-        std::string_view name;
-        std::string_view description;
+        std::string_view id{};
+        std::string_view name{};
+        std::string_view description{};
     };
     std::span<const KeymapPreset> KeymapPresets();
 

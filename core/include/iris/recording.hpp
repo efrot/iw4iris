@@ -153,15 +153,15 @@ namespace iris
     // game resolution the destination expects.
     struct DestinationPreset
     {
-        std::string_view id;
-        std::string_view name;
-        std::string_view description;
+        std::string_view id{};
+        std::string_view name{};
+        std::string_view description{};
         OutputFormat format = OutputFormat::H264;
         FrameRate frameRate{60, 1};
         int crf = 16;
         int targetWidth = 0;   // 0: any size
         int targetHeight = 0;
-        std::string_view note; // what else to know (FFmpeg, cropping, ...)
+        std::string_view note{}; // what else to know (FFmpeg, cropping, ...)
     };
     std::span<const DestinationPreset> DestinationPresets();
     const DestinationPreset* FindDestinationPreset(std::string_view id);
