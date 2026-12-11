@@ -14,6 +14,22 @@ editor UX found while testing in the game). Audit findings and their verificatio
 
 ### Handoff (read first)
 
+* **Ultimate cinematic track (2026-12-11, branch
+  `claude/ultimate-cinematic`, unreleased):** the plan with one ID per
+  item (A0 … B6.3) and its phases is
+  [docs/CINEMATIC_PLAN.md](docs/CINEMATIC_PLAN.md); the FartTool
+  comparison has a "Plan item" column. Baseline on this machine: MSVC
+  build of the client DLL, launcher and tests green; 219 C++ test cases
+  (65,597 checks), 7 Blender add-on tests, 8 GSC tests and the After
+  Effects export tests pass. GCC / MinGW are not installed here: the
+  `-Werror` GCC build runs in the Linux CI job only. Done on this branch
+  and **waiting for Roman's in-game check** (docs/TESTING.md §5.5–5.9,
+  §7a): colour from a demo's first frame (patch 0003), demo switching
+  across maps (no crash), no file handle per backward seek, the timeline
+  refit to a shorter demo, MP4 without FFmpeg (Windows' H.264 encoder).
+  Computer use is not used for in-game checks any more: every check is a
+  numbered step in docs/TESTING.md for Roman.
+
 * **Studio 2.0 (2026-12-02, unreleased):** the plan is MASTER_PLAN.md.
   IW4Studio (PS3 only; MIT) was cloned next to this repository, built and
   tested (docs/IW4STUDIO_ANALYSIS.md); nothing of it is copied. Phase 3,
@@ -152,6 +168,28 @@ Pitfalls met (all handled by the scripts now):
   `Runtime.cpp`, `Clock.cpp`, `Engine.cpp` and `Session.cpp`; premake puts
   all objects in one directory. After renaming sources, delete stale
   `obj/.../*.d` files that mention `IW4Iris/`.
+
+## Decisions needed (Roman)
+
+Choices this repository does not make on its own (the cinematic brief,
+section 7). Each one blocks only its own item.
+
+1. **A1.2 — 64-bit IW4x.** IW4Iris builds the 32-bit client at the pinned
+   revision. Supporting a 64-bit client would change every engine binding
+   and the offline guard. Research note to come (docs/PLATFORM_64BIT.md);
+   until then: not supported, and the launcher says so.
+2. **A1.3 — IW4M.** What it is and whether it may be used offline is not
+   known here yet; not planned until it is written up.
+3. **A1.5 — ReShade.** A guided install would download from reshade.me
+   (after consent, with version and checksum shown). Is that wanted, or
+   only detecting a ReShade the user installed themselves?
+4. **A6.4 — skies.** Bundling a few CC0 HDR skies (e.g. Poly Haven) in
+   releases, or only a "use your own HDRI" field?
+5. **Releasing this branch.** Not before the in-game checks listed in the
+   hand-off pass. No version bump, tag or release is made from here.
+6. **New engine addresses.** None requested so far. Any item that turns
+   out to need one stays Blocked with its research note in
+   docs/CINEMATIC_PLAN.md and is listed here.
 
 ## Next steps (priority order)
 

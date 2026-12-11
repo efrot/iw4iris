@@ -31,6 +31,15 @@ Status on 2026-12-02 (version 0.6.1 released; Studio work on branch
 | 8 — Build pipeline and maps | IW4x ZoneBuilder for assets that must live in zones; custom maps for film sets | Planned |
 | 9 — Polish and release | performance passes, docs, release with auto-update | Continuous |
 
+## Cinematic track
+
+The "ultimate cinematic" track (FartTool 1.3.0 parity, then beyond it:
+motion tracking and compositing, trickshot workflow, camera pro tools,
+render passes) has its own plan with one ID per item (A0 … B6.3), its
+phases 0 to 10, the choices made and the decisions needed:
+[docs/CINEMATIC_PLAN.md](docs/CINEMATIC_PLAN.md). Branch
+`claude/ultimate-cinematic` (from `claude/studio-texture-studio`).
+
 The cinematic feature track keeps its own plan in `ROADMAP.md`; its open
 items (render passes, custom render sizes, bone cameras, checkpoint
 rewinding) stay listed there and in `docs/BACKLOG.md`.

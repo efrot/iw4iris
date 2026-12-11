@@ -23,74 +23,76 @@ features worth having are built into IW4Iris.
 ## Features
 
 States as in `docs/IW4STUDIO_FEATURE_PARITY.md`. "New" = in the current
-Studio 2.0 branch, not released yet.
+Studio 2.0 branch, not released yet. "Plan item" is the item's ID in
+[CINEMATIC_PLAN.md](CINEMATIC_PLAN.md), where its approach, research and
+dependencies are written down.
 
 ### Setting up
 
-| FartTool | IW4Iris | State |
-|---|---|---|
-| Copy files into the game folder, replacing them (`d3d9.dll`) | A separate cinematic copy; the game folder is never changed | IW4Iris: by design |
-| `CINETIME.exe` picks the 32- or 64-bit IW4x | The launcher sets up and starts its own 32-bit build | End-to-end verified (64-bit IW4x not supported) |
-| IW4M | — | Not planned |
-| Update notice, "Update now" | Automatic updates with SHA-256 checks and rollback | End-to-end verified |
-| ReShade installer, ReShade effects keyed on the timeline | — | Planned (only with the user's consent: it downloads from reshade.me) |
+| FartTool | IW4Iris | State | Plan item |
+|---|---|---|---|
+| Copy files into the game folder, replacing them (`d3d9.dll`) | A separate cinematic copy; the game folder is never changed | IW4Iris: by design | A1.1 |
+| `CINETIME.exe` picks the 32- or 64-bit IW4x | The launcher sets up and starts its own 32-bit build | End-to-end verified (64-bit IW4x not supported) | A1.2 |
+| IW4M | — | Not planned | A1.3 |
+| Update notice, "Update now" | Automatic updates with SHA-256 checks and rollback | End-to-end verified | A1.4 |
+| ReShade installer, ReShade effects keyed on the timeline | — | Planned (only with the user's consent: it downloads from reshade.me) | A1.5 |
 
 ### Working in the editor
 
-| FartTool | IW4Iris | State |
-|---|---|---|
-| Primary tabs | Step bar: Footage → Scene → Camera → Look → Render, with what to do next | New |
-| Command palette, shortcuts window | Ctrl+K palette, shortcuts window | Runtime-tested |
-| Controls rebinding | — | Planned |
-| UI font, rounding, spacing, wallpaper, accent | UI scale, accent | Partly |
+| FartTool | IW4Iris | State | Plan item |
+|---|---|---|---|
+| Primary tabs | Step bar: Footage → Scene → Camera → Look → Render, with what to do next | New | A2.1 |
+| Command palette, shortcuts window | Ctrl+K palette, shortcuts window | Runtime-tested | A2.2 |
+| Controls rebinding | — | Planned | A2.3 |
+| UI font, rounding, spacing, wallpaper, accent | UI scale, accent | Partly | A2.4 |
 
 ### Demos
 
-| FartTool | IW4Iris | State |
-|---|---|---|
-| Demo loader | Demos panel (search, favourites, labels, map, mode, length) | Runtime-tested |
-| Kills list with pre-roll / post-roll | Moments (kills, deaths, trickshot candidates) | Implemented |
-| Players: hide, character, face paint, stowed weapons, death animation | Players: watch, follow, cut to | Partly (appearance: planned, needs engine research) |
-| Loadouts: body, head, weapon, camo per player | — | Planned (engine research) |
+| FartTool | IW4Iris | State | Plan item |
+|---|---|---|---|
+| Demo loader | Demos panel (search, favourites, labels, map, mode, length) | Runtime-tested | A3.1 |
+| Kills list with pre-roll / post-roll | Moments (kills, deaths, trickshot candidates) | Implemented | A3.2 |
+| Players: hide, character, face paint, stowed weapons, death animation | Players: watch, follow, cut to | Partly (appearance: planned, needs engine research) | A3.3 |
+| Loadouts: body, head, weapon, camo per player | — | Planned (engine research) | A3.4 |
 
 ### Cameras
 
-| FartTool | IW4Iris | State |
-|---|---|---|
-| Free, dolly, orbit cameras | Free, dolly, orbit, follow, tripod, first / third person | Runtime-tested (free, dolly) |
-| Bone camera (bone, steady, turn) | — | Blocked (needs bone positions from the engine) |
-| Camera shake | Handheld shake | Unit-tested |
-| Graph editor, ease presets | Graph editor with Bézier handles, eases | Implemented |
-| Lens: focal length, FOV | Lens with real sensor sizes, anamorphic | Unit-tested |
-| Lens: fisheye, distortion, chromatic aberration, vignette, dirt, flares (tracked to a point) | — | Planned (post-processing) |
-| Depth of field following a pin | Depth of field from the lens | Partly |
+| FartTool | IW4Iris | State | Plan item |
+|---|---|---|---|
+| Free, dolly, orbit cameras | Free, dolly, orbit, follow, tripod, first / third person | Runtime-tested (free, dolly) | A4.1 |
+| Bone camera (bone, steady, turn) | — | Blocked (needs bone positions from the engine) | A4.2 |
+| Camera shake | Handheld shake | Unit-tested | A4.3 |
+| Graph editor, ease presets | Graph editor with Bézier handles, eases | Implemented | A4.4 |
+| Lens: focal length, FOV | Lens with real sensor sizes, anamorphic | Unit-tested | A4.5 |
+| Lens: fisheye, distortion, chromatic aberration, vignette, dirt, flares (tracked to a point) | — | Planned (post-processing) | A4.6 |
+| Depth of field following a pin | Depth of field from the lens | Partly | A4.7 |
 
 ### Scene
 
-| FartTool | IW4Iris | State |
-|---|---|---|
-| Actors in demos (walk paths, shooting, deaths, wounds, crowds, faces) | Characters in film sets (directions, clips, weapons, attachments) | Runtime-tested in film sets; in demos planned |
-| Snap to ground | Placing by aiming: on the ground under the mouse, walls → floor in front, sky → ground ahead; dragging keeps feet on the ground | New |
-| Props, effects, map effects | Props and effects in film sets | Runtime-tested (spawn) |
-| Dynamic lights | Sun only | Blocked |
-| Killstreaks | — | Not planned yet |
+| FartTool | IW4Iris | State | Plan item |
+|---|---|---|---|
+| Actors in demos (walk paths, shooting, deaths, wounds, crowds, faces) | Characters in film sets (directions, clips, weapons, attachments) | Runtime-tested in film sets; in demos planned | A5.1 |
+| Snap to ground | Placing by aiming: on the ground under the mouse, walls → floor in front, sky → ground ahead; dragging keeps feet on the ground | New | A5.2 |
+| Props, effects, map effects | Props and effects in film sets | Runtime-tested (spawn) | A5.3 |
+| Dynamic lights | Sun only | Blocked | A5.4 |
+| Killstreaks | — | Not planned yet | A5.5 |
 
 ### Look
 
-| FartTool | IW4Iris | State |
-|---|---|---|
-| Film tweaks, tint, look presets, A / B | Film tweaks, lighting presets, keyable look | Implemented |
-| Sky replacement (HDRI, gradient, haze, match the lighting) | — | Planned (needs depth) |
-| HUD parts: 2D, crosshair, killfeed, score, blood, flashbang, player HUD | Hide HUD, gun, crosshair | Partly (finer toggles planned) |
+| FartTool | IW4Iris | State | Plan item |
+|---|---|---|---|
+| Film tweaks, tint, look presets, A / B | Film tweaks, lighting presets, keyable look | Implemented | A6.1 |
+| Sky replacement (HDRI, gradient, haze, match the lighting) | — | Planned (needs depth) | A6.4 |
+| HUD parts: 2D, crosshair, killfeed, score, blood, flashbang, player HUD | Hide HUD, gun, crosshair | Partly (finer toggles planned) | A6.3 |
 
 ### Recording and export
 
-| FartTool | IW4Iris | State |
-|---|---|---|
-| Frame rates, formats, codecs | PNG / JPEG sequences, H.264 / H.265 / ProRes / FFV1, any frame rate, deterministic clock, queue | Runtime-tested (start) |
-| Render resolution above the screen | Refused with the way around it | Blocked (off-screen rendering) |
-| Passes: depth (range, curve), normals, green screen, solo actors | Beauty only | Planned: the engine has a linear-depth target (`r_floatz`), `r_clear` / `r_clearColor` and `r_skipPvs`; needs experiments in the game |
-| Shutter (motion blur from sub-frames) | — | Planned |
-| After Effects: camera and nulls | After Effects comp with the footage, the camera rig of every recorded frame, 3D and 2D nulls on players and characters | New (checked against a model of AE) |
-| Blender scene | Camera and empties (add-on 0.2) | New |
-| Unreal scene | — | Not planned yet |
+| FartTool | IW4Iris | State | Plan item |
+|---|---|---|---|
+| Frame rates, formats, codecs | PNG / JPEG sequences, H.264 / H.265 / ProRes / FFV1, any frame rate, deterministic clock, queue | Runtime-tested (start) | A7.1 |
+| Render resolution above the screen | Refused with the way around it | Blocked (off-screen rendering) | A7.2 |
+| Passes: depth (range, curve), normals, green screen, solo actors | Beauty only | Planned: the engine has a linear-depth target (`r_floatz`), `r_clear` / `r_clearColor` and `r_skipPvs`; needs experiments in the game | A7.3 |
+| Shutter (motion blur from sub-frames) | — | Planned | A7.4 |
+| After Effects: camera and nulls | After Effects comp with the footage, the camera rig of every recorded frame, 3D and 2D nulls on players and characters | New (checked against a model of AE) | A7.5 |
+| Blender scene | Camera and empties (add-on 0.2) | New | A7.6 |
+| Unreal scene | — | Not planned yet | A7.7 |
