@@ -124,7 +124,7 @@ const sandbox = {
   },
   AutoOrientType: {NO_AUTO_ORIENT: 'NO_AUTO_ORIENT', CAMERA_OR_POINT_OF_INTEREST: 'POI', ALONG_PATH: 'ALONG_PATH'},
   ImportOptions: function (f) { this.file = f; this.sequence = false; },
-  File: function (p) { this.fsName = p; this.exists = false; },
+  File: function (p) { this.fsName = p; this.exists = fs.existsSync(p); },
   alert(m) { created.alerts.push(m); },
 };
 vm.createContext(sandbox);

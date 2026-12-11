@@ -67,7 +67,7 @@ namespace IW4Iris::MotionTracks
       log.width = s.status.renderWidth > 0 ? s.status.renderWidth : 1920;
       log.height = s.status.renderHeight > 0 ? s.status.renderHeight : 1080;
       log.projectName = s.project.name;
-      log.mapName = s.status.mapName;
+      log.mapName = std::filesystem::path(s.status.mapName).stem().string();  // "mp_quarry"
     }
 
     void Record(const Session& s, double time, const iris::CameraState& shown)
