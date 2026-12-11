@@ -2110,6 +2110,41 @@ namespace IW4Iris::Editor
     void RecordingSettingsEditor(Session& s, iris::RecordingSettings& r)
     {
       bool c = false;
+      // Destination: format, frame rate and quality in one choice; the size
+      // stays the game's, so a preset says which size it expects.
+      {
+        const auto* d = iris::FindDestinationPreset(ui.destination);
+        if (d && (r.format != d->format || !(r.frameRate == d->frameRate) || r.crf != d->crf))
+        {
+          ui.destination.clear();
+          d = nullptr;
+        }
+        if (ImGui::BeginCombo("Destination", d ? std::string(d->name).c_str() : "Choose where it goes ..."))
+        {
+          for (const auto& preset : iris::DestinationPresets())
+          {
+            if (ImGui::Selectable(std::string(preset.name).c_str(), d == &preset))
+            {
+              iris::ApplyDestination(r, preset);
+              ui.destination = std::string(preset.id);
+              c = true;
+            }
+            ImGui::SetItemTooltip("%s %s", std::string(preset.description).c_str(), std::string(preset.note).c_str());
+          }
+          ImGui::EndCombo();
+        }
+        HelpMarker("Sets the format, frame rate and quality for where the video is going. Recordings keep the "
+                   "game's size: set the game's resolution to the one the destination wants.");
+        if (d)
+        {
+          ImGui::PushTextWrapPos(0.0f);
+          if (!d->note.empty())
+            ImGui::TextDisabled("%s", std::string(d->note).c_str());
+          if (const auto note = iris::DestinationSizeNote(*d, s.status.renderWidth, s.status.renderHeight))
+            ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.35f, 1.0f), "%s", note->c_str());
+          ImGui::PopTextWrapPos();
+        }
+      }
       const iris::OutputFormat formats[] = {iris::OutputFormat::PngSequence, iris::OutputFormat::JpegSequence,
                                             iris::OutputFormat::H264, iris::OutputFormat::H265,
                                             iris::OutputFormat::ProRes422, iris::OutputFormat::ProRes422HQ,

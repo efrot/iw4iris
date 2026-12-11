@@ -199,6 +199,16 @@ namespace iris
     };
 
     // The demo a project was made on.
+    // A moment's notes. pre / post < 0: the default clip margins.
+    struct MomentMark
+    {
+        bool favourite = false;
+        int rating = 0;        // 0 (none) .. 5
+        double pre = -1.0;     // seconds before the moment
+        double post = -1.0;    // seconds after it
+        bool operator==(const MomentMark&) const = default;
+    };
+
     struct DemoRef
     {
         std::string path;        // relative to the project when possible
@@ -313,6 +323,9 @@ namespace iris
 
         RecordingSettings recording;
         std::vector<RenderJob> renderQueue;
+        // What the user noted about moments of the demo (favourite, rating,
+        // own clip margins), by MomentKey.
+        std::map<std::string, MomentMark> momentMarks;
         ExportSettings exports;
 
         std::string editorLayout;  // Dear ImGui ini blob of the dock layout

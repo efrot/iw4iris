@@ -332,6 +332,36 @@ folder `iw4iris\experiments\<time>-<id>` (or a support bundle).
 7. Record the same 5 seconds twice. **Expect** identical frames (the shake
    depends only on the time).
 
+### 16. Moments: margins, stars, filters, queue (A3.2)
+
+1. Play a demo with kills; Moments panel. **Expect** the margins "3.0 s
+   before / 2.0 s after". Double-click a kill: in / out is 3 s before to
+   2 s after the kill, and the playhead jumps to the in point.
+2. Change the margins to 1 s / 1 s; clip another kill: 2 s long. Restart
+   the game: the margins are kept.
+3. Click the **-** in front of a kill: it turns into a star. Right-click:
+   rating ***, own margins 5 s / 0.5 s; *Make clip*: 5.5 s. Save, reopen
+   the project: star, rating and margins are still there.
+4. Filters: untick Kills (kills disappear), pick a player (only their kills
+   and deaths), *Favourites* (only starred), rating "*** or more".
+5. *Queue all N for rendering*. **Expect** N jobs in the Render Queue,
+   each named "... moment NN: ..." and covering its clip; run two and check
+   the videos start and end at the margins.
+6. Right-click a plain kill → *Make cinematic*: slow motion and chase /
+   eyes cuts as for trickshots.
+
+### 17. Recording destinations (A7.1)
+
+1. Game at 1920 x 1080. Recording panel → *Destination* → *YouTube 1080p*.
+   **Expect** format H.264 MP4, 60 FPS, quality 16, no warning; record 5 s.
+2. *YouTube 4K*. **Expect** an orange note: the game renders 1920 x 1080,
+   the destination wants 3840 x 2160. Set the game to 3840 x 2160 (if the
+   monitor allows) and the note goes away.
+3. *Vertical 1080 x 1920*: the note says to record 16:9 and crop.
+4. *Editing master* without FFmpeg: the panel lists "needs FFmpeg" as an
+   error. Change the frame rate by hand: the *Destination* shows "Choose
+   where it goes ..." again.
+
 ### Extended (later releases)
 
 * Rewind correctness: a frame reached by seeking backwards must equal the

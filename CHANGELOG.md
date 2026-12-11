@@ -4,6 +4,16 @@
 
 ### Added
 
+* **Recording destinations**: one choice sets format, frame rate and
+  quality for YouTube (4K, 1440p, 1080p at 60 FPS), vertical video, a
+  ProRes 422 HQ editing master, an FFV1 archive or a PNG sequence for
+  compositing, and says when the game's resolution differs from what the
+  destination wants.
+* **Moments**: clip margins (3 s before, 2 s after by default, or a
+  moment's own), stars and 1–5 ratings saved in the project, filters by
+  kind, player, favourites and rating, *Make cinematic* on any kill, and
+  *Queue all for rendering*: one render job per listed moment over its
+  clip.
 * **Ease shapes and presets**: a key's move can now overshoot, bounce or
   spring into the next key, with an amount; twelve named eases (right-click
   a key → *Ease*, or *Ease presets* in the key inspector) with favourites,

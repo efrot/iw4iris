@@ -935,6 +935,22 @@ namespace iris
                              {"message", job.message},
                              {"settings", RecordingJson(job.settings)}});
 
+        json momentMarks = json::object();
+        for (const auto& [key, m] : p.momentMarks)
+        {
+            json j = json::object();
+            if (m.favourite)
+                j["favourite"] = true;
+            if (m.rating != 0)
+                j["rating"] = m.rating;
+            if (m.pre >= 0.0)
+                j["pre"] = m.pre;
+            if (m.post >= 0.0)
+                j["post"] = m.post;
+            if (!j.empty())
+                momentMarks[key] = j;
+        }
+
         json doc{{"format", kProjectFormatName},
                  {"schemaVersion", kProjectSchemaVersion},
                  {"generator", p.generator.empty() ? std::string(kVersionString) : p.generator},
@@ -980,6 +996,8 @@ namespace iris
                    {"tracks3d", p.exports.tracks3d},
                    {"tracks2d", p.exports.tracks2d}}},
                  {"editor", {{"layout", p.editorLayout}, {"workspace", p.workspace}}}};
+        if (!momentMarks.empty())
+            doc["momentMarks"] = momentMarks;
         if (p.demo)
             doc["demo"] = DemoRefJson(*p.demo);
         if (p.audio)
@@ -1210,6 +1228,19 @@ namespace iris
                         p.tracks.push_back(std::move(track));
                 }
 
+        if (const auto it = doc.find("momentMarks"); it != doc.end() && it->is_object())
+            for (const auto& [key, j] : it->items())
+            {
+                if (!j.is_object())
+                    continue;
+                MomentMark m;
+                m.favourite = Get<bool>(j, "favourite", false);
+                m.rating = std::clamp(Get<int>(j, "rating", 0), 0, 5);
+                m.pre = j.contains("pre") ? Clamp(GetNumber(j, "pre", -1.0), 0.0, 120.0) : -1.0;
+                m.post = j.contains("post") ? Clamp(GetNumber(j, "post", -1.0), 0.0, 120.0) : -1.0;
+                if (!(m == MomentMark{}))
+                    p.momentMarks[key] = m;
+            }
         if (const auto it = doc.find("trackStates"); it != doc.end() && it->is_object())
             for (const auto& [id, s] : it->items())
                 if (s.is_object())

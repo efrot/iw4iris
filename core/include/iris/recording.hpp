@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -144,6 +145,32 @@ namespace iris
         int height = 0;
     };
     ResolvedSize ResolveSize(const RecordingSettings& settings, int gameWidth, int gameHeight);
+
+    // Where a recording is going (YouTube, an editing master, an archive,
+    // compositing): output format, frame rate and quality in one choice. The
+    // size is advice only: recordings are taken at the game's render size
+    // (custom render sizes are not implemented yet), so a preset says which
+    // game resolution the destination expects.
+    struct DestinationPreset
+    {
+        std::string_view id;
+        std::string_view name;
+        std::string_view description;
+        OutputFormat format = OutputFormat::H264;
+        FrameRate frameRate{60, 1};
+        int crf = 16;
+        int targetWidth = 0;   // 0: any size
+        int targetHeight = 0;
+        std::string_view note; // what else to know (FFmpeg, cropping, ...)
+    };
+    std::span<const DestinationPreset> DestinationPresets();
+    const DestinationPreset* FindDestinationPreset(std::string_view id);
+    // Sets format, frame rate and quality; keeps the range, output folder,
+    // name pattern, passes, audio and size (game resolution).
+    void ApplyDestination(RecordingSettings& settings, const DestinationPreset& preset);
+    // A sentence when the game's render size differs from the destination's
+    // size; none when it matches or the destination takes any size.
+    std::optional<std::string> DestinationSizeNote(const DestinationPreset& preset, int gameWidth, int gameHeight);
 
     // Cinematic time range a recording covers.
     struct TimeRange

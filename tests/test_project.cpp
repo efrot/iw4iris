@@ -394,3 +394,23 @@ TEST_CASE("project: shake axes, intensity, hits and preset are saved; plain shak
     CHECK(r.project.has_value());
     CHECK(r.project->cameras.at(0).shake == shake);
 }
+
+TEST_CASE("project: moment marks are saved; a project without them is saved as before")
+{
+    Project p;
+    CHECK(SerializeProject(p).find("momentMarks") == std::string::npos);
+    MomentMark fav;
+    fav.favourite = true;
+    fav.rating = 5;
+    MomentMark margins;
+    margins.pre = 4.5;
+    margins.post = 1.0;
+    p.momentMarks["kill@100000:Ghost"] = fav;
+    p.momentMarks["trickshot@200000:Soap"] = margins;
+    p.momentMarks["death@3000:Price"] = MomentMark{};  // nothing noted: not written
+    const auto r = ParseProject(SerializeProject(p));
+    CHECK(r.project.has_value());
+    CHECK(r.project->momentMarks.size() == 2);
+    CHECK(r.project->momentMarks.at("kill@100000:Ghost") == fav);
+    CHECK(r.project->momentMarks.at("trickshot@200000:Soap") == margins);
+}

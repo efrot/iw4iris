@@ -129,6 +129,8 @@ namespace IW4Iris
       u.recentMaps = j.value("recentMaps", u.recentMaps);
       u.favoritePlayers = j.value("favoritePlayers", u.favoritePlayers);
       u.favoriteEases = j.value("favoriteEases", u.favoriteEases);
+      u.momentPreRoll = std::clamp(j.value("momentPreRoll", u.momentPreRoll), 0.0, 60.0);
+      u.momentPostRoll = std::clamp(j.value("momentPostRoll", u.momentPostRoll), 0.0, 60.0);
       u.fontFolders = j.value("fontFolders", u.fontFolders);
       u.guideThirds = j.value("guideThirds", u.guideThirds);
       u.guideCentre = j.value("guideCentre", u.guideCentre);
@@ -174,6 +176,8 @@ namespace IW4Iris
                            {"recentMaps", u.recentMaps},
                            {"favoritePlayers", u.favoritePlayers},
                            {"favoriteEases", u.favoriteEases},
+                           {"momentPreRoll", u.momentPreRoll},
+                           {"momentPostRoll", u.momentPostRoll},
                            {"fontFolders", u.fontFolders},
                            {"guideThirds", u.guideThirds},
                            {"guideCentre", u.guideCentre},

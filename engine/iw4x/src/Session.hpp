@@ -58,6 +58,8 @@ namespace IW4Iris
     std::vector<std::string> recentMaps;
     std::vector<std::string> favoritePlayers;  // player names starred in the Players panel
     std::set<std::string> favoriteEases;    // ease preset ids starred in the ease menu
+    double momentPreRoll = 3.0;             // clip margins around a moment, seconds
+    double momentPostRoll = 2.0;
     std::vector<std::string> fontFolders;   // extra folders with .ttf / .otf
 
     // Composition guides (editor overlay only, never recorded)

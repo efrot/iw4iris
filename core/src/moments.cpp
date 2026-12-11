@@ -64,6 +64,51 @@ namespace iris
         return "moment";
     }
 
+    std::string MomentKey(const Moment& m)
+    {
+        return std::string(ToString(m.kind)) + "@" + std::to_string(m.serverTime) + ":" + m.player;
+    }
+
+    std::pair<int, int> MomentClipRange(const Moment& m, const ClipRoll& roll, const MomentMark* mark)
+    {
+        const double pre = mark && mark->pre >= 0.0 ? mark->pre : std::max(roll.pre, 0.0);
+        const double post = mark && mark->post >= 0.0 ? mark->post : std::max(roll.post, 0.0);
+        int start = m.serverTime - static_cast<int>(std::lround(pre * 1000.0));
+        const int end = m.serverTime + static_cast<int>(std::lround(post * 1000.0));
+        if (m.kind == MomentKind::Trickshot && m.rangeStart != 0 && m.rangeStart < start)
+            start = m.rangeStart;
+        return {start, std::max(end, start)};
+    }
+
+    bool MatchesFilter(const Moment& m, const MomentFilter& filter, const std::map<std::string, MomentMark>& marks)
+    {
+        bool kind = false;
+        switch (m.kind)
+        {
+            case MomentKind::Kill: kind = filter.kills; break;
+            case MomentKind::Death: kind = filter.deaths; break;
+            case MomentKind::Respawn: kind = filter.respawns; break;
+            case MomentKind::Joined:
+            case MomentKind::Left: kind = filter.joins; break;
+            case MomentKind::Trickshot: kind = filter.trickshots; break;
+        }
+        if (!kind)
+            return false;
+        if (!filter.player.empty() && m.player != filter.player && m.other != filter.player)
+            return false;
+        if (filter.favouritesOnly || filter.minRating > 0)
+        {
+            const auto it = marks.find(MomentKey(m));
+            if (it == marks.end())
+                return false;
+            if (filter.favouritesOnly && !it->second.favourite)
+                return false;
+            if (it->second.rating < filter.minRating)
+                return false;
+        }
+        return true;
+    }
+
     void MomentLog::Reset()
     {
         tracks_.clear();

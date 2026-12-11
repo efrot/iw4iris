@@ -6,8 +6,10 @@
 // were skipped), and trickshot candidates with their evidence and a
 // confidence. Moments fill in while the demo plays; "Find all moments"
 // plays the whole demo fast once. One click jumps to a moment, makes a
-// clip of it, or builds an editable trickshot cinematic (in / out, marker,
-// slow motion, chase and eyes cuts on the shooter).
+// clip of it (the default margins from the settings, or the moment's own),
+// or builds an editable cinematic (in / out, marker, slow motion, chase
+// and eyes cuts on the shooter). Moments can be starred and rated (saved
+// in the project), filtered, and the filtered ones queued for rendering.
 #include "EditorInternal.hpp"
 #include "Runtime.hpp"
 
@@ -15,6 +17,9 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <set>
+#include <string>
+#include <vector>
 
 namespace IW4Iris::Editor
 {
@@ -22,9 +27,29 @@ namespace IW4Iris::Editor
   {
     struct MomentsUi
     {
-      bool kills = true, deaths = true, respawns = false, joins = false;
-      bool onlySelected = false;
+      iris::MomentFilter filter;
     } panel;
+
+    iris::ClipRoll Roll(const Session& s)
+    {
+      return {s.settings.momentPreRoll, s.settings.momentPostRoll};
+    }
+
+    const iris::MomentMark* MarkOf(const Session& s, const iris::Moment& m)
+    {
+      const auto it = s.project.momentMarks.find(iris::MomentKey(m));
+      return it == s.project.momentMarks.end() ? nullptr : &it->second;
+    }
+
+    void MakeTrickshotCinematic(Session& s, const iris::Moment& m);
+
+    // Drops a mark that no longer notes anything (keeps the file small).
+    void Tidy(Session& s, const std::string& key)
+    {
+      const auto it = s.project.momentMarks.find(key);
+      if (it != s.project.momentMarks.end() && it->second == iris::MomentMark{})
+        s.project.momentMarks.erase(it);
+    }
 
     const char* IconOf(iris::MomentKind k)
     {
@@ -72,10 +97,11 @@ namespace IW4Iris::Editor
                 [](const iris::Marker& a, const iris::Marker& b) { return a.time < b.time; });
     }
 
-    // In / out around the moment and a marker on it.
+    // In / out around the moment (its clip margins) and a marker on it.
     bool MakeClip(Session& s, const iris::Moment& m, bool commit)
     {
-      const auto a = ToTimeline(s, m.rangeStart), b = ToTimeline(s, m.rangeEnd), at = ToTimeline(s, m.serverTime);
+      const auto range = iris::MomentClipRange(m, Roll(s), MarkOf(s, m));
+      const auto a = ToTimeline(s, range.first), b = ToTimeline(s, range.second), at = ToTimeline(s, m.serverTime);
       if (!a || !b || !at)
       {
         Notify("The demo's start time is not known yet: play the demo for a moment");
@@ -93,8 +119,121 @@ namespace IW4Iris::Editor
       AddMomentMarker(s, *at, Describe(m), m.kind == iris::MomentKind::Trickshot ? "trickshot" : "kill",
                       m.kind == iris::MomentKind::Trickshot ? "#F2C14E" : "#E5484D");
       if (commit)
+      {
         s.Commit("Clip of a moment");
+        RequestSeek(s, tl.inPoint);
+      }
       return true;
+    }
+
+    // One render job per moment, each over its clip (the project's
+    // recording settings).
+    int QueueMoments(Session& s, const std::vector<const iris::Moment*>& moments)
+    {
+      int added = 0;
+      int n = 0;
+      for (const auto* m : moments)
+      {
+        ++n;
+        const auto range = iris::MomentClipRange(*m, Roll(s), MarkOf(s, *m));
+        const auto a = ToTimeline(s, range.first), b = ToTimeline(s, range.second);
+        if (!a || !b || *b <= *a)
+          continue;
+        iris::RenderJob job;
+        job.id = iris::MakeUniqueId(s.project, "job");
+        char number[16];
+        std::snprintf(number, sizeof(number), "%02d", n);
+        job.name = s.project.name + " moment " + number + ": " + Describe(*m);
+        job.cameraId = s.project.useCameraCuts ? std::string() : s.project.activeCameraId;
+        job.settings = s.project.recording;
+        job.settings.range = iris::RangeMode::Custom;
+        job.settings.customStart = std::max(0.0, *a);
+        job.settings.customEnd = *b;
+        const std::string pattern = job.settings.namePattern.empty() ? std::string("{project}_{pass}") : job.settings.namePattern;
+        job.settings.namePattern = pattern + "_moment" + number;
+        s.project.renderQueue.push_back(job);
+        ++added;
+      }
+      return added;
+    }
+
+    // Star, rating and own clip margins of a moment (its context menu).
+    void MarkMenu(Session& s, const iris::Moment& m)
+    {
+      const std::string key = iris::MomentKey(m);
+      auto& mark = s.project.momentMarks[key];
+      bool changed = false;
+      if (ImGui::MenuItem("Favourite", nullptr, mark.favourite))
+      {
+        mark.favourite = !mark.favourite;
+        changed = true;
+      }
+      if (ImGui::BeginMenu("Rating"))
+      {
+        for (int r = 0; r <= 5; ++r)
+          if (ImGui::MenuItem(r == 0 ? "None" : std::string(static_cast<std::size_t>(r), '*').c_str(), nullptr, mark.rating == r))
+          {
+            mark.rating = r;
+            changed = true;
+          }
+        ImGui::EndMenu();
+      }
+      ImGui::SeparatorText("Clip margins");
+      bool own = mark.pre >= 0.0 || mark.post >= 0.0;
+      if (ImGui::Checkbox("Own margins for this moment", &own))
+      {
+        mark.pre = own ? s.settings.momentPreRoll : -1.0;
+        mark.post = own ? s.settings.momentPostRoll : -1.0;
+        changed = true;
+      }
+      if (own)
+      {
+        double pre = mark.pre >= 0.0 ? mark.pre : s.settings.momentPreRoll;
+        double post = mark.post >= 0.0 ? mark.post : s.settings.momentPostRoll;
+        if (SliderDouble("Before", &pre, 0.0, 20.0, "%.1f s"))
+        {
+          mark.pre = pre;
+          changed = true;
+        }
+        if (SliderDouble("After", &post, 0.0, 20.0, "%.1f s"))
+        {
+          mark.post = post;
+          changed = true;
+        }
+      }
+      ImGui::Separator();
+      if (ImGui::MenuItem("Make clip"))
+        MakeClip(s, m, true);
+      if (m.kind == iris::MomentKind::Kill || m.kind == iris::MomentKind::Trickshot)
+        if (ImGui::MenuItem("Make cinematic"))
+          MakeTrickshotCinematic(s, m);
+      if (ImGui::MenuItem("Queue for rendering"))
+        if (QueueMoments(s, {&m}) > 0)
+        {
+          s.Commit("Queue a moment");
+          Notify("Queued: see the Render Queue panel");
+        }
+      Tidy(s, key);
+      if (changed)
+        s.Commit("Mark a moment", true);
+    }
+
+    // A star in front of a moment's row: click to (un)star.
+    void StarButton(Session& s, const iris::Moment& m)
+    {
+      const auto* mark = MarkOf(s, m);
+      const bool fav = mark && mark->favourite;
+      if (ImGui::SmallButton(fav ? Icons::STAR : "-"))
+      {
+        const std::string key = iris::MomentKey(m);
+        s.project.momentMarks[key].favourite = !fav;
+        Tidy(s, key);
+        s.Commit(fav ? "Unstar a moment" : "Star a moment");
+      }
+      ImGui::SetItemTooltip(fav ? "A favourite (saved in the project). Click to remove the star."
+                                : "Click to star it (saved in the project). Right-click the moment for a rating and "
+                                  "its own clip margins.");
+      ImGui::SameLine();
     }
 
     // An editable trickshot cinematic: slow motion around the kill, the
@@ -179,68 +318,144 @@ namespace IW4Iris::Editor
                           iris::FormatTime((*a - *s.status.demoFirstServerTime) / 1000.0, tl.frameRate, tl.display).c_str(),
                           iris::FormatTime((*b - *s.status.demoFirstServerTime) / 1000.0, tl.frameRate, tl.display).c_str());
 
+    // Clip margins (user settings) and the filter.
+    {
+      ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5);
+      bool changed = DragDouble("##pre", &s.settings.momentPreRoll, 0.05f, 0.0, 60.0, "%.1f s before");
+      ImGui::SameLine();
+      ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5);
+      changed |= DragDouble("##post", &s.settings.momentPostRoll, 0.05f, 0.0, 60.0, "%.1f s after");
+      ImGui::SameLine();
+      ImGui::TextDisabled("clip margins");
+      HelpMarker("How much of the demo a clip of a moment keeps before and after it. Right-click a moment to give it "
+                 "its own margins.");
+      if (changed)
+        SaveSettings(s);
+    }
+    auto& f = panel.filter;
+    ImGui::Checkbox("Kills", &f.kills);
+    ImGui::SameLine();
+    ImGui::Checkbox("Deaths", &f.deaths);
+    ImGui::SameLine();
+    ImGui::Checkbox("Spawns", &f.respawns);
+    ImGui::SameLine();
+    ImGui::Checkbox("Join / leave", &f.joins);
+    ImGui::SameLine();
+    ImGui::Checkbox("Trickshots", &f.trickshots);
+    {
+      std::set<std::string> names;
+      for (const auto& m : log.Moments())
+      {
+        if (!m.player.empty())
+          names.insert(m.player);
+        if (!m.other.empty())
+          names.insert(m.other);
+      }
+      ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10);
+      if (ImGui::BeginCombo("##player", f.player.empty() ? "Any player" : f.player.c_str()))
+      {
+        if (ImGui::Selectable("Any player", f.player.empty()))
+          f.player.clear();
+        if (const auto* sel = s.players.Find(s.selectedPlayer); sel && !sel->name.empty())
+          if (ImGui::Selectable(("Selected: " + sel->name).c_str(), f.player == sel->name))
+            f.player = sel->name;
+        ImGui::Separator();
+        for (const auto& n : names)
+          if (ImGui::Selectable(n.c_str(), f.player == n))
+            f.player = n;
+        ImGui::EndCombo();
+      }
+      ImGui::SetItemTooltip("Only moments of this player (as the killer or the one killed).");
+    }
+    ImGui::SameLine();
+    ImGui::Checkbox("Favourites", &f.favouritesOnly);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6);
+    const char* ratings[] = {"Any rating", "* or more", "** or more", "*** or more", "**** or more", "*****"};
+    ImGui::Combo("##rating", &f.minRating, ratings, 6);
+    ImGui::TextDisabled("Weapon filter: planned (demos carry weapon numbers, not names).");
+
     // Trickshot candidates.
     const auto shots = log.Trickshots();
-    ImGui::SeparatorText((std::string(Icons::STAR) + "  Trickshot candidates").c_str());
-    if (shots.empty())
-      ImGui::TextDisabled("None yet: airborne kills with a turn or a long jump show up here.");
-    int shown = 0;
-    for (const auto& m : shots)
+    std::vector<const iris::Moment*> listed;
+    if (f.trickshots)
     {
-      if (shown++ >= 25)
-        break;
-      ImGui::PushID(&m);
-      char pct[16];
-      std::snprintf(pct, sizeof(pct), "%.0f%%", m.confidence * 100.0);
-      ImGui::ProgressBar(static_cast<float>(m.confidence), ImVec2(48, 0), pct);
-      ImGui::SetItemTooltip("Confidence of this candidate (airborne at the kill, turn in the air, time in the air, "
-                            "scope). A local analysis of the recorded movement, not a judgement.");
-      ImGui::SameLine();
-      ImGui::TextWrapped("%s", m.detail.c_str());
-      if (ImGui::SmallButton("Go"))
-        if (const auto at = ToTimeline(s, m.rangeStart))
-          RequestSeek(s, *at);
-      ImGui::SameLine();
-      if (ImGui::SmallButton("Clip"))
-        MakeClip(s, m, true);
-      ImGui::SetItemTooltip("In / out around it and a marker on the kill");
-      ImGui::SameLine();
-      if (ImGui::SmallButton("Make cinematic"))
-        MakeTrickshotCinematic(s, m);
-      ImGui::SetItemTooltip("Slow motion around the kill, the clip, and cuts: chase camera on the shooter, their eyes "
-                            "for the shot, chase again. All editable.");
-      ImGui::PopID();
+      ImGui::SeparatorText((std::string(Icons::STAR) + "  Trickshot candidates").c_str());
+      if (shots.empty())
+        ImGui::TextDisabled("None yet: airborne kills with a turn or a long jump show up here.");
+      int shown = 0;
+      for (const auto& m : shots)
+      {
+        if (!iris::MatchesFilter(m, f, s.project.momentMarks))
+          continue;
+        listed.push_back(&m);
+        if (shown++ >= 25)
+          continue;
+        ImGui::PushID(&m);
+        StarButton(s, m);
+        char pct[16];
+        std::snprintf(pct, sizeof(pct), "%.0f%%", m.confidence * 100.0);
+        ImGui::ProgressBar(static_cast<float>(m.confidence), ImVec2(48, 0), pct);
+        ImGui::SetItemTooltip("Confidence of this candidate (airborne at the kill, turn in the air, time in the air, "
+                              "scope). A local analysis of the recorded movement, not a judgement.");
+        ImGui::SameLine();
+        ImGui::TextWrapped("%s", m.detail.c_str());
+        if (ImGui::BeginPopupContextItem("marks"))
+        {
+          MarkMenu(s, m);
+          ImGui::EndPopup();
+        }
+        if (ImGui::SmallButton("Go"))
+          if (const auto at = ToTimeline(s, m.rangeStart))
+            RequestSeek(s, *at);
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Clip"))
+          MakeClip(s, m, true);
+        ImGui::SetItemTooltip("In / out around it (its clip margins) and a marker on the kill");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Make cinematic"))
+          MakeTrickshotCinematic(s, m);
+        ImGui::SetItemTooltip("Slow motion around the kill, the clip, and cuts: chase camera on the shooter, their eyes "
+                              "for the shot, chase again. All editable.");
+        ImGui::PopID();
+      }
     }
 
     // All moments.
     ImGui::SeparatorText("Moments");
-    ImGui::Checkbox("Kills", &panel.kills);
-    ImGui::SameLine();
-    ImGui::Checkbox("Deaths", &panel.deaths);
-    ImGui::SameLine();
-    ImGui::Checkbox("Spawns", &panel.respawns);
-    ImGui::SameLine();
-    ImGui::Checkbox("Join / leave", &panel.joins);
-    const auto* sel = s.players.Find(s.selectedPlayer);
-    ImGui::BeginDisabled(!sel);
-    ImGui::Checkbox(sel ? ("Only " + sel->name).c_str() : "Only the selected player", &panel.onlySelected);
+    std::vector<const iris::Moment*> rows;
+    for (const auto& m : log.Moments())
+      if (iris::MatchesFilter(m, f, s.project.momentMarks))
+        rows.push_back(&m);
+    listed.insert(listed.end(), rows.begin(), rows.end());
+    ImGui::BeginDisabled(listed.empty());
+    if (ImGui::Button((std::string(Icons::VIDEO) + "  Queue all " + std::to_string(listed.size()) + " for rendering").c_str()))
+    {
+      const int n = QueueMoments(s, listed);
+      if (n > 0)
+      {
+        s.Commit("Queue moments");
+        Notify(std::to_string(n) + " moment(s) queued, each over its clip: see the Render Queue panel");
+      }
+      else
+        Notify("Nothing queued: the demo's start time is not known yet (play the demo for a moment)");
+    }
     ImGui::EndDisabled();
+    ImGui::SetItemTooltip("One render job per listed moment (trickshots and moments that pass the filter), each over "
+                          "its clip, with the project's recording settings.");
     if (ImGui::BeginChild("##moments", ImVec2(0, 0), ImGuiChildFlags_Borders))
     {
-      for (const auto& m : log.Moments())
+      for (const auto* mp : rows)
       {
-        const bool want = (m.kind == iris::MomentKind::Kill && panel.kills) ||
-                          (m.kind == iris::MomentKind::Death && panel.deaths) ||
-                          (m.kind == iris::MomentKind::Respawn && panel.respawns) ||
-                          ((m.kind == iris::MomentKind::Joined || m.kind == iris::MomentKind::Left) && panel.joins);
-        if (!want)
-          continue;
-        if (panel.onlySelected && sel && m.player != sel->name && m.other != sel->name)
-          continue;
+        const auto& m = *mp;
         const auto at = ToTimeline(s, m.serverTime);
         ImGui::PushID(&m);
+        StarButton(s, m);
+        const auto* mark = MarkOf(s, m);
         std::string label = (at ? iris::FormatTime(*at, tl.frameRate, tl.display) : std::string("--")) + "  " +
                             IconOf(m.kind) + "  " + Describe(m) + (m.approximate ? "  (time approximate)" : "");
+        if (mark && mark->rating > 0)
+          label += "  " + std::string(static_cast<std::size_t>(mark->rating), '*');
         if (ImGui::Selectable(label.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick) && at)
         {
           RequestSeek(s, std::max(tl.start, *at - 2.0));
@@ -248,8 +463,15 @@ namespace IW4Iris::Editor
             MakeClip(s, m, true);
         }
         ImGui::SetItemTooltip("%s", m.confirmed ? "From the game's own event. Click: go there (2 s before). "
-                                                  "Double-click a kill: clip it."
-                                                : "Inferred from what the demo shows between frames. Click: go there.");
+                                                  "Double-click a kill: clip it. Right-click: rating, own margins, "
+                                                  "cinematic, queue."
+                                                : "Inferred from what the demo shows between frames. Click: go there. "
+                                                  "Right-click: rating, own margins, queue.");
+        if (ImGui::BeginPopupContextItem("marks"))
+        {
+          MarkMenu(s, m);
+          ImGui::EndPopup();
+        }
         ImGui::PopID();
       }
     }

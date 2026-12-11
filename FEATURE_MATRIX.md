@@ -108,9 +108,11 @@ the game yet, whatever its state.
 | Forward seek | Experimental | advances `realtime` in steps |
 | Backward seek | Runtime-tested | restarts the demo and replays (checkpoint = first snapshot); seen working in a user log |
 | Snapshot-checkpoint rewinding | Planned | the record scanner already indexes snapshot offsets |
+| Moments: clip margins (default 3 s / 2 s, per moment), stars and ratings saved in the project, filters (kind, player, favourites, rating), *Make clip*, *Make cinematic* on any kill, queue one or all filtered moments for rendering (A3.2) | Windows-built | margins, keys, filters and the saved marks unit-tested; weapon filter planned (demos carry weapon numbers only); not checked in the game (docs/TESTING.md §16) |
 | Kill / event markers from demo data | Windows-built | the Moments panel and the timeline's kill ticks (above) |
 | Recording: PNG / JPEG sequences (built-in) | Implemented | |
 | Recording: H.264, H.265, ProRes 422 / HQ / 4444 / 4444 XQ, FFV1 (FFmpeg) | Implemented | needs FFmpeg |
+| Recording destinations (A7.1): YouTube 4K / 1440p / 1080p (60 FPS MP4), vertical 1080 x 1920, ProRes 422 HQ master, FFV1 archive, PNG compositing; format, frame rate and quality in one choice, with a note when the game's size differs | Windows-built | presets unit-tested (what they set, what they keep, the size advice); custom render sizes, EXR and 16-bit are not implemented, and the presets say so |
 | Recording: H.264 MP4 without FFmpeg (Windows' software H.264 encoder through Media Foundation; 4:2:0; bitrate from the CRF; music as a WAV next to it) | Windows-built | NV12 conversion (BT.709 limited range), bitrate and validation unit-tested; never recorded in the game yet (docs/TESTING.md §7a) |
 | Deterministic offline clock | Experimental | self-verified before every capture |
 | Frame-sync calibration | Implemented | |

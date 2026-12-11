@@ -1,3 +1,7 @@
+#include <map>
+#include <string>
+#include <utility>
+
 #include "iris/moments.hpp"
 #include "test.hpp"
 
@@ -143,4 +147,71 @@ TEST_CASE("moments: kills without movement data are not guessed as trickshots")
     log.Reset();
     CHECK(log.Moments().empty());
     CHECK(!log.FirstTime());
+}
+
+TEST_CASE("moments: clip margins, keys and a mark's own margins")
+{
+    Moment kill;
+    kill.kind = MomentKind::Kill;
+    kill.serverTime = 100000;
+    kill.player = "Ghost";
+    kill.other = "Soap";
+    // Default margins: 3 s before, 2 s after.
+    CHECK(MomentClipRange(kill, ClipRoll{}) == std::pair{97000, 102000});
+    CHECK(MomentClipRange(kill, ClipRoll{1.5, 0.25}) == std::pair{98500, 100250});
+    CHECK(MomentClipRange(kill, ClipRoll{-4.0, -1.0}) == std::pair{100000, 100000});
+    MomentMark mark;
+    mark.pre = 6.0;
+    CHECK(MomentClipRange(kill, ClipRoll{}, &mark) == std::pair{94000, 102000});
+    mark.post = 0.5;
+    CHECK(MomentClipRange(kill, ClipRoll{}, &mark) == std::pair{94000, 100500});
+
+    // A trickshot keeps its take-off in the clip.
+    Moment shot = kill;
+    shot.kind = MomentKind::Trickshot;
+    shot.rangeStart = 95500;
+    CHECK(MomentClipRange(shot, ClipRoll{}).first == 95500);
+    CHECK(MomentClipRange(shot, ClipRoll{6.0, 2.0}).first == 94000);
+
+    CHECK(MomentKey(kill) == "kill@100000:Ghost");
+    CHECK(MomentKey(kill) != MomentKey(shot));
+}
+
+TEST_CASE("moments: filters by kind, player, favourites and rating")
+{
+    Moment kill;
+    kill.kind = MomentKind::Kill;
+    kill.serverTime = 5000;
+    kill.player = "Ghost";
+    kill.other = "Soap";
+    Moment join = kill;
+    join.kind = MomentKind::Joined;
+    join.other.clear();
+
+    std::map<std::string, MomentMark> marks;
+    MomentFilter f;
+    CHECK(MatchesFilter(kill, f, marks));
+    CHECK(!MatchesFilter(join, f, marks));  // joins are off by default
+    f.joins = true;
+    CHECK(MatchesFilter(join, f, marks));
+    f.kills = false;
+    CHECK(!MatchesFilter(kill, f, marks));
+    f.kills = true;
+
+    f.player = "Soap";  // the victim counts
+    CHECK(MatchesFilter(kill, f, marks));
+    CHECK(!MatchesFilter(join, f, marks));
+    f.player = "Price";
+    CHECK(!MatchesFilter(kill, f, marks));
+    f.player.clear();
+
+    f.favouritesOnly = true;
+    CHECK(!MatchesFilter(kill, f, marks));
+    marks[MomentKey(kill)].favourite = true;
+    CHECK(MatchesFilter(kill, f, marks));
+    f.favouritesOnly = false;
+    f.minRating = 3;
+    CHECK(!MatchesFilter(kill, f, marks));
+    marks[MomentKey(kill)].rating = 4;
+    CHECK(MatchesFilter(kill, f, marks));
 }

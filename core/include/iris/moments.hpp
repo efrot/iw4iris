@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "iris/players.hpp"
+#include "iris/project.hpp"
 
 namespace iris
 {
@@ -77,6 +78,36 @@ namespace iris
         int lookBackMs = 3000;           // how far before the kill the jump may start
         int landedGraceMs = 250;         // a kill this soon after landing still counts as airborne
     };
+
+    // Default clip margins around a moment (user settings).
+    struct ClipRoll
+    {
+        double pre = 3.0;   // seconds before
+        double post = 2.0;  // seconds after
+    };
+
+    // A stable key for a moment: kind, server time and player (the same
+    // moment found again gets the same key).
+    std::string MomentKey(const Moment& m);
+
+    // The clip around a moment in server times: `pre` seconds before it and
+    // `post` after it. A trickshot's clip also keeps its take-off (the
+    // start of its suggested range) in view. A mark's own margins win.
+    std::pair<int, int> MomentClipRange(const Moment& m, const ClipRoll& roll, const MomentMark* mark = nullptr);
+
+    struct MomentFilter
+    {
+        bool kills = true;
+        bool deaths = true;
+        bool respawns = false;
+        bool joins = false;       // joined and left
+        bool trickshots = true;
+        std::string player;       // empty: anyone; else the player or the other one (victim)
+        bool favouritesOnly = false;
+        int minRating = 0;
+    };
+
+    bool MatchesFilter(const Moment& m, const MomentFilter& filter, const std::map<std::string, MomentMark>& marks);
 
     class MomentLog
     {

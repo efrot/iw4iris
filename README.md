@@ -652,6 +652,16 @@ each candidate:
   (the exact view when they recorded the demo), the chase camera again.
   Everything it creates is ordinary, editable timeline content.
 
+**Clip margins** at the top of the panel (3 s before, 2 s after unless you
+change them) decide how much a clip keeps; a trickshot's clip always keeps
+its take-off. Filter the lists by kind, by player (the killer or the one
+killed), to your favourites or to a minimum rating. Click the **-** in
+front of a moment to star it; right-click it for a rating, its own clip
+margins, *Make clip*, *Make cinematic* (kills too) or *Queue for
+rendering*. Stars, ratings and own margins are saved in the project.
+**Queue all … for rendering** adds one render job per listed moment, each
+over its clip, with the project's recording settings.
+
 Click a moment in the list to jump two seconds before it; double-click a
 kill to clip it. Kills also show as small red ticks (gold for trickshot
 candidates) at the bottom of the timeline's *Markers* row, and **↑ / ↓**
@@ -766,6 +776,15 @@ sound: the music is written next to it as a `.wav`. Tick *Encode with
 FFmpeg* for x264's preset, 4:4:4 colour and the music inside the file. If
 Windows has no H.264 encoder (some "N" editions without the Media Feature
 Pack), the recording says so and FFmpeg is the way around it.
+
+**Destination.** The first choice in the panel sets format, frame rate
+and quality for where the video goes: *YouTube 4K*, *1440p* or *1080p*
+(60 FPS MP4, no FFmpeg needed), *Vertical 1080 x 1920*, *Editing master
+(ProRes 422 HQ)*, *Archive (FFV1, lossless)* or *Compositing (PNG
+sequence)*. Recordings keep the game's size, so the panel tells you when
+the game's resolution differs from what the destination wants (vertical:
+record 16:9 with the 9:16 guide and crop). OpenEXR, 16-bit frames and
+extra passes are not available yet.
 
 The **Render Queue** records several jobs one after another, each with its
 own settings and camera.

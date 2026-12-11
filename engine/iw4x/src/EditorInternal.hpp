@@ -126,6 +126,7 @@ namespace IW4Iris::Editor
     std::filesystem::path selectedDemo;  // the row clicked in the Demos panel
     bool demoFavoritesOnly = false;
     std::string newDemoFolder;
+    std::string destination;   // the recording destination preset last chosen (until a setting differs)
     bool demoScanRunning = false;
 
     std::string openPath;

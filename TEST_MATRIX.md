@@ -12,16 +12,16 @@ What is tested, by what, and where it runs. In-game procedures are in
 | Development machine | `build\cmake-win32\Release\iw4iris_tests.exe`, plus the real-data tests below; in-game checks | before each push |
 | Real-data tests (opt-in) | read the local game installation; **never run in public CI** (no game files there, and none may be uploaded) | development machine |
 
-## Automated suites (`iw4iris_tests`, 238 cases)
+## Automated suites (`iw4iris_tests`, 243 cases)
 
 | Area | Files | Cases |
 |---|---|---|
 | Maths, curves (incl. ease shapes), cameras, rigs (incl. shake presets and hits) | `test_math`, `test_curve`, `test_camera`, `test_rig` | 50 |
 | Timeline, timeline view, history | `test_timeline`, `test_timeline_view`, `test_history` | 17 |
-| Projects, presets, shipped samples, sources | `test_project`, `test_presets`, `test_samples`, `test_sources` | 16 |
-| Demos (incl. the map from the gamestate), players, moments, angle sync | `test_demo`, `test_players`, `test_moments`, `test_sync` | 37 |
+| Projects, presets, shipped samples, sources | `test_project`, `test_presets`, `test_samples`, `test_sources` | 17 |
+| Demos (incl. the map from the gamestate), players, moments (incl. clip margins, filters), angle sync | `test_demo`, `test_players`, `test_moments`, `test_sync` | 39 |
 | Audio, BeatSync | `test_audio`, `test_beatsync` | 15 |
-| Recording (incl. the built-in MP4: NV12, bitrate), preflight, exporters | `test_recording`, `test_preflight`, `test_exporters` | 15 |
+| Recording (incl. the built-in MP4: NV12, bitrate; destinations), preflight, exporters | `test_recording`, `test_preflight`, `test_exporters` | 17 |
 | Director, Director sync | `test_director`, `test_director_sync` | 28 |
 | Motion-graphics geometry | `test_geometry` | 18 |
 | Diagnostics, search | `test_diagnostics`, `test_search` | 4 |

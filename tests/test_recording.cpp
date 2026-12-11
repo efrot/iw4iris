@@ -2,6 +2,9 @@
 #include <array>
 #include <cstdlib>
 #include <numeric>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include "iris/recording.hpp"
 #include "test.hpp"
@@ -245,4 +248,72 @@ TEST_CASE("recording: disk estimate and ranges")
                    OutputFormat::ProRes422, OutputFormat::ProRes422HQ, OutputFormat::ProRes4444,
                    OutputFormat::ProRes4444XQ, OutputFormat::Ffv1Lossless})
         CHECK(OutputFormatFromString(ToString(f)) == f);
+}
+
+TEST_CASE("recording: destination presets set format, rate and quality and keep the rest")
+{
+    std::vector<std::string_view> ids;
+    for (const auto& d : DestinationPresets())
+    {
+        CHECK(!d.name.empty());
+        CHECK(!d.description.empty());
+        CHECK(FindDestinationPreset(d.id) == &d);
+        CHECK(std::find(ids.begin(), ids.end(), d.id) == ids.end());
+        ids.push_back(d.id);
+    }
+    for (const char* id : {"youtube-4k", "youtube-1440p", "youtube-1080p", "vertical", "prores-master", "ffv1-archive",
+                           "compositing"})
+        CHECK(FindDestinationPreset(id) != nullptr);
+    CHECK(FindDestinationPreset("nope") == nullptr);
+
+    RecordingSettings s;
+    s.outputDirectory = "D:/Renders";
+    s.namePattern = "{project}_x";
+    s.range = RangeMode::Custom;
+    s.customStart = 2.0;
+    s.customEnd = 4.0;
+    s.includeAudio = false;
+    s.chroma444 = true;
+    s.useFfmpeg = true;
+    const auto before = s;
+    const auto& yt = *FindDestinationPreset("youtube-4k");
+    ApplyDestination(s, yt);
+    CHECK(s.format == OutputFormat::H264);
+    CHECK(s.frameRate == (FrameRate{60, 1}));
+    CHECK(s.crf == yt.crf);
+    CHECK(!s.chroma444);  // the built-in MP4 writer: 4:2:0
+    CHECK(!s.useFfmpeg);
+    CHECK(s.width == 0);  // recordings keep the game's size
+    CHECK(s.height == 0);
+    CHECK(s.outputDirectory == before.outputDirectory);
+    CHECK(s.namePattern == before.namePattern);
+    CHECK(s.range == before.range);
+    CHECK(s.customStart == before.customStart);
+    CHECK(s.customEnd == before.customEnd);
+    CHECK(s.includeAudio == before.includeAudio);
+    CHECK(s.passes == before.passes);
+
+    // The YouTube presets record without FFmpeg; the master and archive
+    // ones need it, and validation says so.
+    CHECK(!HasErrors(ValidateRecording(s, 3840, 2160, false)));
+    auto master = s;
+    ApplyDestination(master, *FindDestinationPreset("prores-master"));
+    CHECK(master.format == OutputFormat::ProRes422HQ);
+    CHECK(HasErrors(ValidateRecording(master, 1920, 1080, false)));
+    CHECK(!HasErrors(ValidateRecording(master, 1920, 1080, true)));
+}
+
+TEST_CASE("recording: a destination's size is advice about the game's size")
+{
+    const auto& yt = *FindDestinationPreset("youtube-4k");
+    CHECK(!DestinationSizeNote(yt, 3840, 2160).has_value());
+    const auto note = DestinationSizeNote(yt, 1920, 1080);
+    CHECK(note.has_value());
+    CHECK(note->find("1920 x 1080") != std::string::npos);
+    CHECK(note->find("3840 x 2160") != std::string::npos);
+    const auto vertical = DestinationSizeNote(*FindDestinationPreset("vertical"), 1920, 1080);
+    CHECK(vertical.has_value());
+    CHECK(vertical->find("crop") != std::string::npos);
+    CHECK(!DestinationSizeNote(*FindDestinationPreset("ffv1-archive"), 1280, 720).has_value());
+    CHECK(DestinationSizeNote(yt, 0, 0)->find("unknown") != std::string::npos);
 }

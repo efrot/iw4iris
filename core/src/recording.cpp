@@ -291,6 +291,66 @@ namespace iris
         return out;
     }
 
+    namespace
+    {
+        constexpr DestinationPreset kDestinations[] = {
+            {"youtube-4k", "YouTube 4K (60 FPS)", "H.264 MP4 at high quality for a 2160p upload.", OutputFormat::H264,
+             FrameRate{60, 1}, 14, 3840, 2160, "MP4 is written without FFmpeg."},
+            {"youtube-1440p", "YouTube 1440p (60 FPS)", "H.264 MP4 for a 1440p upload (YouTube gives it the better codec).",
+             OutputFormat::H264, FrameRate{60, 1}, 15, 2560, 1440, "MP4 is written without FFmpeg."},
+            {"youtube-1080p", "YouTube 1080p (60 FPS)", "H.264 MP4 for a 1080p upload.", OutputFormat::H264,
+             FrameRate{60, 1}, 16, 1920, 1080, "MP4 is written without FFmpeg."},
+            {"vertical", "Vertical 1080 x 1920 (Shorts, TikTok)", "H.264 MP4 for a 9:16 upload.", OutputFormat::H264,
+             FrameRate{60, 1}, 16, 1080, 1920,
+             "Recordings have the game's size; until custom render sizes exist, record 16:9, frame the shot with the "
+             "9:16 guide (View -> Composition guides) and crop it to 1080 x 1920 in your video editor."},
+            {"prores-master", "Editing master (ProRes 422 HQ)", "Edits and grades without losing quality; large files.",
+             OutputFormat::ProRes422HQ, FrameRate{60, 1}, 16, 0, 0, "Needs FFmpeg."},
+            {"ffv1-archive", "Archive (FFV1, lossless)", "Every pixel kept, smaller than an image sequence.",
+             OutputFormat::Ffv1Lossless, FrameRate{60, 1}, 16, 0, 0, "Needs FFmpeg."},
+            {"compositing", "Compositing (PNG sequence)",
+             "Lossless 8-bit frames for After Effects, Nuke or Blender, with the motion tracks from the Export panel.",
+             OutputFormat::PngSequence, FrameRate{60, 1}, 16, 0, 0,
+             "OpenEXR, 16-bit frames and extra passes (depth, green screen) are not available yet."},
+        };
+    }  // namespace
+
+    std::span<const DestinationPreset> DestinationPresets() { return kDestinations; }
+
+    const DestinationPreset* FindDestinationPreset(std::string_view id)
+    {
+        for (const auto& d : kDestinations)
+            if (d.id == id)
+                return &d;
+        return nullptr;
+    }
+
+    void ApplyDestination(RecordingSettings& settings, const DestinationPreset& preset)
+    {
+        settings.format = preset.format;
+        settings.frameRate = preset.frameRate;
+        settings.crf = preset.crf;
+        settings.chroma444 = false;
+        settings.useFfmpeg = false;
+    }
+
+    std::optional<std::string> DestinationSizeNote(const DestinationPreset& preset, int gameWidth, int gameHeight)
+    {
+        if (preset.targetWidth <= 0 || preset.targetHeight <= 0)
+            return std::nullopt;
+        if (gameWidth == preset.targetWidth && gameHeight == preset.targetHeight)
+            return std::nullopt;
+        const std::string want = std::to_string(preset.targetWidth) + " x " + std::to_string(preset.targetHeight);
+        const std::string have = gameWidth > 0 && gameHeight > 0
+                                     ? std::to_string(gameWidth) + " x " + std::to_string(gameHeight)
+                                     : std::string("an unknown size");
+        if (preset.targetHeight > preset.targetWidth)
+            return "The game renders " + have + "; " + std::string(preset.name) + " wants " + want +
+                   ". Record 16:9 and crop to " + want + " in your video editor.";
+        return "The game renders " + have + "; " + std::string(preset.name) + " wants " + want +
+               ". Set the game to " + want + " (Options or r_mode) before recording, or the video keeps " + have + ".";
+    }
+
     std::string ExpandNamePattern(const RecordingSettings& settings, std::string_view project,
                                   std::string_view camera, std::string_view pass, std::string_view date, int width,
                                   int height)

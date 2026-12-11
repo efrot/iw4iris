@@ -48,6 +48,7 @@ name and path); it never contains game files.
 | `activeCamera` | string | id |
 | `useCameraCuts`, `cuts` | bool, array | `{t, camera, angle?}`; `angle` (0.5): the id of the recording the cut shows, absent for the main demo |
 | `markers` | array | `{id, t, name, color, kind}` |
+| `momentMarks` | object | (0.7, only when not empty) notes on the demo's moments by key `"<kind>@<serverTime>:<player>"`: `{favourite, rating (1–5), pre, post}` (own clip margins in seconds); each member only when set |
 | `tracks` | array | keyframed properties `{property, enabled, curve}` |
 | `trackStates` | object | per track id: `{locked, hidden, collapsed, group}` |
 | `visuals` | object | `film`, `dof`, `sun`, `fog`, `hud` blocks, each with `override` |
