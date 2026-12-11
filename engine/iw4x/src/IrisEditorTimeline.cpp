@@ -1468,13 +1468,10 @@ namespace IW4Iris::Editor
             s.Commit("Key interpolation");
           }
         ImGui::Separator();
-        if (ImGui::MenuItem("Ease in / out"))
+        if (ImGui::BeginMenu("Ease"))
         {
-          for (const auto k : s.selectedKeys)
-            if (k < cam->path.Size())
-              cam->path.MutableKeys()[k].ease = {0.5, 0.5};
-          cam->path.InvalidateCache();
-          s.Commit("Ease keys");
+          EaseMenuItems(s, *cam);
+          ImGui::EndMenu();
         }
         if (ImGui::MenuItem("Copy", "Ctrl+C"))
           CopySelectedKeys(s);

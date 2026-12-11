@@ -1,3 +1,9 @@
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <string_view>
+#include <vector>
+
 #include "iris/rig.hpp"
 #include "test.hpp"
 
@@ -87,6 +93,132 @@ TEST_CASE("rig: shake is deterministic and bounded")
     CHECK(ApplyShake(base, shake, 1.0).position != ApplyShake(base, ShakeSettings{true, 2.0, 1.0, 1.4, 1}, 1.0).position);
     shake.enabled = false;
     CHECK(ApplyShake(base, shake, 1.0).position == base.position);
+}
+
+TEST_CASE("rig: shake axes and intensity; the defaults shake exactly as before")
+{
+    ShakeSettings shake;
+    shake.enabled = true;
+    shake.amplitudePosition = 2.0;
+    shake.amplitudeRotation = 1.0;
+    CameraState base;
+    base.position = {10, 20, 30};
+    for (double t = 0; t < 3; t += 0.29)
+    {
+        // The formula of 0.6 (no axes, no intensity, roll at half strength).
+        const double ft = t * shake.frequency;
+        const auto now = ApplyShake(base, shake, t);
+        CHECK(now.position == base.position + Vec3{ShakeNoise(ft, 1, 0), ShakeNoise(ft, 1, 1), ShakeNoise(ft, 1, 2)} * 2.0);
+        CHECK(now.angles.pitch == ShakeNoise(ft, 1, 3) * 1.0);
+        CHECK(now.angles.yaw == ShakeNoise(ft, 1, 4) * 1.0);
+        CHECK(now.angles.roll == ShakeNoise(ft, 1, 5) * 1.0 * 0.5);
+
+        ShakeSettings vertical = shake;
+        vertical.positionAxes = {0, 0, 1};
+        vertical.rotationAxes = {0, 0, 0};
+        const auto v = ApplyShake(base, vertical, t);
+        CHECK(v.position.x == base.position.x);
+        CHECK(v.position.y == base.position.y);
+        CHECK(v.position.z == now.position.z);
+        CHECK(v.angles.pitch == 0.0);
+
+        ShakeSettings none = shake;
+        none.intensity = 0.0;
+        CHECK(ApplyShake(base, none, t).position == base.position);
+        ShakeSettings twice = shake;
+        twice.intensity = 2.0;
+        CHECK_VEC_NEAR(ApplyShake(base, twice, t).position - base.position, (now.position - base.position) * 2.0, 1e-9);
+    }
+}
+
+TEST_CASE("rig: shake hits start at markers of the chosen kinds and die out")
+{
+    ShakeSettings shake;
+    shake.enabled = true;
+    shake.amplitudePosition = 0.0;
+    shake.amplitudeRotation = 0.0;
+    shake.hitPosition = 6.0;
+    shake.hitRotation = 2.0;
+    shake.hitDecay = 0.4;
+    std::vector<Marker> markers;
+    markers.push_back({"m1", 1.0, "Kill", "#F75E5E", "kill"});
+    markers.push_back({"m2", 10.0, "Note", "#8B7CF6", "note"});  // past the kill's tail (8 x decay)
+    CameraState base;
+    auto strongest = [&](double from, double to) {
+        double most = 0.0;
+        for (double t = from; t < to; t += 0.004)
+            most = std::max(most, Length(ApplyShake(base, shake, t, 1.0, markers).position - base.position));
+        return most;
+    };
+    CHECK(strongest(0.0, 0.999) == 0.0);       // nothing before the hit
+    CHECK(strongest(1.0, 1.3) > 1.0);          // a jolt right after it
+    CHECK(strongest(1.0, 1.3) <= 6.0 * std::sqrt(3.0) + 1e-9);
+    CHECK(strongest(1.0 + 0.4 * 5, 1.0 + 0.4 * 7) < 0.05 * 6.0 * std::sqrt(3.0));  // died out
+    CHECK(strongest(1.0 + 0.4 * 8 + 0.01, 9.99) == 0.0);  // and is over
+    CHECK(strongest(10.0, 10.3) == 0.0);       // a note is not a hit kind
+    shake.hitMarkerKinds = {"kill", "note"};
+    CHECK(strongest(10.0, 10.3) > 1.0);
+    // Deterministic.
+    CHECK(ApplyShake(base, shake, 1.1, 1.0, markers).position == ApplyShake(base, shake, 1.1, 1.0, markers).position);
+}
+
+TEST_CASE("rig: a camera's shake intensity is keyable")
+{
+    CameraDef cam;
+    cam.id = "cam-1";
+    cam.mode = CameraMode::Static;
+    cam.position = {5, 5, 5};
+    cam.shake.enabled = true;
+    cam.shake.amplitudePosition = 3.0;
+    RigContext ctx;
+    CHECK(EvaluateCamera(cam, 1.0, ctx)->position != cam.position);
+
+    Project p;
+    PropertyTrack track;
+    track.property = ShakeIntensityProperty("cam-1");
+    ScalarKey k;
+    k.time = 0.0;
+    k.value = 0.0;
+    track.curve.AddKey(k);
+    p.tracks.push_back(track);
+    ctx.project = &p;
+    CHECK(EvaluateCamera(cam, 1.0, ctx)->position == cam.position);
+    CHECK(ShakeIntensityProperty("cam-1") == "camera.cam-1.shake");
+}
+
+TEST_CASE("rig: shake presets")
+{
+    std::vector<std::string_view> ids;
+    for (const auto& p : ShakePresets())
+    {
+        CHECK(!p.name.empty());
+        CHECK(!p.description.empty());
+        CHECK(FindShakePreset(p.id) == &p);
+        CHECK(std::find(ids.begin(), ids.end(), p.id) == ids.end());
+        ids.push_back(p.id);
+    }
+    for (const char* id : {"handheld", "walk", "run", "breathe", "vehicle", "earthquake", "drone", "hit"})
+        CHECK(FindShakePreset(id) != nullptr);
+    // The handheld preset is the shake every camera had so far.
+    const ShakeSettings old;
+    const auto& handheld = FindShakePreset("handheld")->settings;
+    CHECK(handheld.amplitudePosition == old.amplitudePosition);
+    CHECK(handheld.amplitudeRotation == old.amplitudeRotation);
+    CHECK(handheld.frequency == old.frequency);
+    CHECK(handheld.rotationAxes == old.rotationAxes);
+
+    ShakeSettings s;
+    s.seed = 42;
+    s.intensity = 0.5;
+    s.hitMarkerKinds = {"beat"};
+    ApplyShakePreset(s, *FindShakePreset("hit"));
+    CHECK(s.enabled);
+    CHECK(s.seed == 42u);
+    CHECK(s.intensity == 0.5);
+    CHECK(s.hitMarkerKinds == std::vector<std::string>{"beat"});
+    CHECK(s.preset == "hit");
+    CHECK(s.amplitudePosition == 0.0);
+    CHECK(s.hitPosition > 0.0);
 }
 
 TEST_CASE("rig: free camera accelerates along the view and clamps pitch")

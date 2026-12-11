@@ -382,7 +382,7 @@ namespace iris
                    {"focus", k.focusDistance},
                    {"fstop", k.fNumber},
                    {"interp", ToString(k.interpolation)}};
-            if (k.ease.in != 0.0 || k.ease.out != 0.0)
+            if (!IsDefaultEase(k.ease))
                 j["ease"] = EaseJson(k.ease);
             if (k.interpolation == Interpolation::Bezier || k.inTangent != Vec3{} || k.outTangent != Vec3{})
             {
@@ -462,6 +462,35 @@ namespace iris
             return t;
         }
 
+        // Members added in 0.7 (axes, intensity, hits, preset) are written
+        // only when they differ from the defaults, so a project without them
+        // is saved exactly as before.
+        json ShakeJson(const ShakeSettings& s)
+        {
+            json j{{"enabled", s.enabled},
+                   {"position", s.amplitudePosition},
+                   {"rotation", s.amplitudeRotation},
+                   {"frequency", s.frequency},
+                   {"seed", s.seed}};
+            const ShakeSettings d;
+            if (s.positionAxes != d.positionAxes)
+                j["positionAxes"] = ToJson(s.positionAxes);
+            if (s.rotationAxes != d.rotationAxes)
+                j["rotationAxes"] = ToJson(s.rotationAxes);
+            if (s.intensity != d.intensity)
+                j["intensity"] = s.intensity;
+            if (s.hitPosition != d.hitPosition || s.hitRotation != d.hitRotation || s.hitDecay != d.hitDecay ||
+                s.hitFrequency != d.hitFrequency || s.hitMarkerKinds != d.hitMarkerKinds)
+                j["hits"] = {{"position", s.hitPosition},
+                             {"rotation", s.hitRotation},
+                             {"decay", s.hitDecay},
+                             {"frequency", s.hitFrequency},
+                             {"markerKinds", s.hitMarkerKinds}};
+            if (!s.preset.empty())
+                j["preset"] = s.preset;
+            return j;
+        }
+
         json CameraJson(const CameraDef& c)
         {
             json keys = json::array();
@@ -487,12 +516,7 @@ namespace iris
                       {"speed", c.orbitSpeed},
                       {"startAngle", c.orbitStartAngle},
                       {"shoulder", c.chaseShoulder}}},
-                    {"shake",
-                     {{"enabled", c.shake.enabled},
-                      {"position", c.shake.amplitudePosition},
-                      {"rotation", c.shake.amplitudeRotation},
-                      {"frequency", c.shake.frequency},
-                      {"seed", c.shake.seed}}}};
+                    {"shake", ShakeJson(c.shake)}};
         }
 
         CameraDef CameraFrom(const json& j, std::vector<std::string>& warnings)
@@ -539,6 +563,26 @@ namespace iris
                 c.shake.amplitudeRotation = GetNumber(*it, "rotation", c.shake.amplitudeRotation);
                 c.shake.frequency = GetNumber(*it, "frequency", c.shake.frequency);
                 c.shake.seed = Get<std::uint32_t>(*it, "seed", 1u);
+                if (it->contains("positionAxes"))
+                    c.shake.positionAxes = Vec3From((*it)["positionAxes"], c.shake.positionAxes);
+                if (it->contains("rotationAxes"))
+                    c.shake.rotationAxes = Vec3From((*it)["rotationAxes"], c.shake.rotationAxes);
+                c.shake.intensity = Clamp(GetNumber(*it, "intensity", 1.0), 0.0, 3.0);
+                if (const auto h = it->find("hits"); h != it->end() && h->is_object())
+                {
+                    c.shake.hitPosition = Clamp(GetNumber(*h, "position", 0.0), 0.0, 100.0);
+                    c.shake.hitRotation = Clamp(GetNumber(*h, "rotation", 0.0), 0.0, 45.0);
+                    c.shake.hitDecay = Clamp(GetNumber(*h, "decay", 0.4), 0.01, 10.0);
+                    c.shake.hitFrequency = Clamp(GetNumber(*h, "frequency", 9.0), 0.0, 60.0);
+                    if (const auto k = h->find("markerKinds"); k != h->end() && k->is_array())
+                    {
+                        c.shake.hitMarkerKinds.clear();
+                        for (const auto& kind : *k)
+                            if (kind.is_string())
+                                c.shake.hitMarkerKinds.push_back(kind.get<std::string>());
+                    }
+                }
+                c.shake.preset = Get<std::string>(*it, "preset", "");
             }
             return c;
         }

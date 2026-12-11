@@ -1,5 +1,6 @@
 #include <filesystem>
 #include <fstream>
+#include <string>
 
 #include "iris/project.hpp"
 #include "test.hpp"
@@ -327,4 +328,69 @@ TEST_CASE("project: imports IWXMVM / T6Iris campaths")
     CHECK_NEAR(path->Keys()[1].horizontalFov, 80.0, 0);
     CHECK(!ImportIwxmvmCampath("{\"properties\": []}", &error).has_value());
     CHECK(!error.empty());
+}
+
+TEST_CASE("project: ease shapes are saved, and older or unknown ones read as the curve")
+{
+    Project p;
+    CameraDef cam;
+    cam.id = "cam-1";
+    cam.name = "Dolly 1";
+    CameraKey a;
+    a.time = 0.0;
+    a.ease = {0.0, 0.3, EaseShape::Spring, 0.75};
+    CameraKey b;
+    b.time = 2.0;
+    b.position = {10, 0, 0};
+    cam.path.AddKey(a);
+    cam.path.AddKey(b);
+    p.cameras.push_back(cam);
+    p.activeCameraId = "cam-1";
+
+    const auto text = SerializeProject(p);
+    CHECK(text.find("\"spring\"") != std::string::npos);
+    const auto r = ParseProject(text);
+    CHECK(r.project.has_value());
+    CHECK(r.project->cameras.at(0).path.Keys().at(0).ease == a.ease);
+    // A key without easing writes no ease at all (files stay as they were).
+    CHECK(text.find("\"amount\"") == text.rfind("\"amount\""));
+
+    // An ease written by an older version (no shape) is the curve; a shape
+    // this version does not know reads as the curve too.
+    std::string older = text;
+    const auto at = older.find("\"spring\"");
+    older.replace(at, 8, "\"wobble\"");
+    const auto r2 = ParseProject(older);
+    CHECK(r2.project.has_value());
+    const auto& e = r2.project->cameras.at(0).path.Keys().at(0).ease;
+    CHECK(e.shape == EaseShape::Curve);
+    CHECK_NEAR(e.out, 0.3, 1e-12);
+}
+
+TEST_CASE("project: shake axes, intensity, hits and preset are saved; plain shakes are saved as before")
+{
+    Project p;
+    CameraDef cam;
+    cam.id = "cam-1";
+    cam.name = "Static";
+    cam.mode = CameraMode::Static;
+    p.cameras.push_back(cam);
+    const auto plain = SerializeProject(p);
+    CHECK(plain.find("\"hits\"") == std::string::npos);
+    CHECK(plain.find("\"positionAxes\"") == std::string::npos);
+
+    auto& shake = p.cameras[0].shake;
+    shake.enabled = true;
+    shake.positionAxes = {0.5, 0.25, 1.0};
+    shake.rotationAxes = {1.0, 0.0, 0.75};
+    shake.intensity = 1.5;
+    shake.hitPosition = 4.0;
+    shake.hitRotation = 1.5;
+    shake.hitDecay = 0.3;
+    shake.hitFrequency = 12.0;
+    shake.hitMarkerKinds = {"kill", "beat"};
+    shake.preset = "run";
+    const auto r = ParseProject(SerializeProject(p));
+    CHECK(r.project.has_value());
+    CHECK(r.project->cameras.at(0).shake == shake);
 }

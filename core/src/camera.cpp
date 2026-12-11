@@ -229,10 +229,10 @@ namespace iris
             case Interpolation::Hold:
                 return a.position;
             case Interpolation::Linear:
-                return Lerp(a.position, b.position, ApplyEase(f, a.ease.out, b.ease.in));
+                return Lerp(a.position, b.position, ApplyEase(f, a.ease, b.ease));
             case Interpolation::Bezier:
             {
-                const double u = ApplyEase(f, a.ease.out, b.ease.in);
+                const double u = ApplyEase(f, a.ease, b.ease);
                 const Vec3 p1 = a.position + a.outTangent;
                 const Vec3 p2 = b.position + b.inTangent;
                 const double v = 1.0 - u;
@@ -242,7 +242,7 @@ namespace iris
             {
                 // Centripetal Catmull-Rom (alpha = 0.5) through p1..p2, with
                 // mirrored phantom points at the ends.
-                const double u = ApplyEase(f, a.ease.out, b.ease.in);
+                const double u = ApplyEase(f, a.ease, b.ease);
                 const Vec3 p1 = a.position, p2 = b.position;
                 const Vec3 p0 = i > 0 ? keys_[i - 1].position : p1 * 2.0 - p2;
                 const Vec3 p3 = i + 2 < keys_.size() ? keys_[i + 2].position : p2 * 2.0 - p1;
@@ -261,7 +261,7 @@ namespace iris
             case Interpolation::Smooth:
             default:
             {
-                const double u = ApplyEase(f, a.ease.out, b.ease.in);
+                const double u = ApplyEase(f, a.ease, b.ease);
                 // Auto-clamped tangents: the Bézier handle a tangent implies
                 // (|m| * span / 3) is limited to half the segment's chord, so
                 // very uneven key timing cannot make the path loop or
@@ -294,7 +294,7 @@ namespace iris
         const auto& b = keys_[i + 1];
         const double span = std::max(b.time - a.time, 1e-12);
         const double f = Clamp((pathTime - a.time) / span, 0.0, 1.0);
-        const double u = ApplyEase(f, a.ease.out, b.ease.in);
+        const double u = ApplyEase(f, a.ease, b.ease);
 
         Quat q1 = quatAt(i);
         Quat q2 = quatAt(i + 1);
@@ -419,7 +419,7 @@ namespace iris
         // key's ease-in so a constant-speed move can still start and stop
         // softly.
         const double fraction =
-            ApplyEase((t - t0) / (t1 - t0), keys_.front().ease.out, keys_.back().ease.in);
+            Clamp(ApplyEase((t - t0) / (t1 - t0), keys_.front().ease, keys_.back().ease), 0.0, 1.0);
         const double target = fraction * total;
         auto it = std::lower_bound(arcLengths_.begin(), arcLengths_.end(), target);
         if (it == arcLengths_.begin())
@@ -491,10 +491,15 @@ namespace iris
             std::swap(k.inTangent, k.outTangent);
             std::swap(k.ease.in, k.ease.out);
         }
-        // The outgoing interpolation of a segment belonged to its first key,
-        // which is now its second: shift them along.
+        // The outgoing interpolation and ease shape of a segment belonged to
+        // its first key, which is now its second: shift them along.
         for (std::size_t i = 0; i + 1 < reversed.size(); ++i)
-            reversed[i].interpolation = keys_[keys_.size() - 2 - i].interpolation;
+        {
+            const auto& from = keys_[keys_.size() - 2 - i];
+            reversed[i].interpolation = from.interpolation;
+            reversed[i].ease.shape = from.ease.shape;
+            reversed[i].ease.amount = from.ease.amount;
+        }
         keys_ = std::move(reversed);
         InvalidateCache();
     }

@@ -11,10 +11,12 @@
 #include "Runtime.hpp"
 
 #include <iris/exporters.hpp>
+#include <iris/rig.hpp>
 #include <iris/presets.hpp>
 #include <iris/timeline_view.hpp>
 #include <iris/version.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <ctime>
 #include <map>
@@ -34,6 +36,9 @@ namespace IW4Iris::Editor
     ImFont* boldFont = nullptr;
     std::string iniPath;
     bool initialized = false;
+
+    // The diamond next to a keyable value (defined with the Look panel).
+    void KeyButton(Session& s, const char* property, double value);
 
     // The game frame copied before the editor draws (see SetGameImage).
     struct GameImage
@@ -1184,6 +1189,28 @@ namespace IW4Iris::Editor
       }
       changed |= SliderDouble("Ease in", &k.ease.in, 0.0, 1.0, "%.2f");
       changed |= SliderDouble("Ease out", &k.ease.out, 0.0, 1.0, "%.2f");
+      if (k.interpolation != iris::Interpolation::Hold)
+      {
+        int shape = static_cast<int>(k.ease.shape);
+        const char* shapes[] = {"Curve (in / out)", "Overshoot", "Bounce", "Spring"};
+        if (ImGui::Combo("Ease shape", &shape, shapes, 4))
+        {
+          k.ease.shape = static_cast<iris::EaseShape>(shape);
+          changed = true;
+        }
+        HelpMarker("How the move from this key arrives at the next one. Overshoot goes a little past it and settles "
+                   "back, Bounce lands and bounces off it, Spring swings around it. With a shape, Ease out still "
+                   "softens the start; the next key's Ease in is not used.");
+        if (k.ease.shape != iris::EaseShape::Curve)
+          changed |= SliderDouble("Shape amount", &k.ease.amount, 0.0, 1.0, "%.2f");
+        if (ImGui::Button("Ease presets"))
+          ImGui::OpenPopup("ease-presets");
+        if (ImGui::BeginPopup("ease-presets"))
+        {
+          EaseMenuItems(s, cam);
+          ImGui::EndPopup();
+        }
+      }
       if (k.interpolation == iris::Interpolation::Smooth)
         changed |= SliderDouble("Tension", &k.tension, 0.0, 1.0, "%.2f");
       if (k.interpolation == iris::Interpolation::Bezier)
@@ -1542,20 +1569,97 @@ namespace IW4Iris::Editor
         }
       }
 
-      if (ImGui::CollapsingHeader((std::string(Icons::SYNC) + "  Handheld shake").c_str()))
+      if (ImGui::CollapsingHeader((std::string(Icons::SYNC) + "  Shake").c_str()))
       {
-        bool c = ImGui::Checkbox("Enabled", &cam.shake.enabled);
-        c |= SliderDouble("Position", &cam.shake.amplitudePosition, 0.0, 10.0, "%.2f u");
-        c |= SliderDouble("Rotation", &cam.shake.amplitudeRotation, 0.0, 5.0, "%.2f deg");
-        c |= SliderDouble("Frequency", &cam.shake.frequency, 0.05, 10.0, "%.2f Hz");
-        int seed = static_cast<int>(cam.shake.seed);
+        auto& sh = cam.shake;
+        bool c = ImGui::Checkbox("Enabled", &sh.enabled);
+        const auto* current = iris::FindShakePreset(sh.preset);
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::BeginCombo("##shake-preset", current ? std::string(current->name).c_str() : "Custom"))
+        {
+          for (const auto& preset : iris::ShakePresets())
+          {
+            if (ImGui::Selectable(std::string(preset.name).c_str(), current == &preset))
+            {
+              iris::ApplyShakePreset(sh, preset);
+              c = true;
+            }
+            ImGui::SetItemTooltip("%.*s", static_cast<int>(preset.description.size()), preset.description.data());
+          }
+          ImGui::EndCombo();
+        }
+        ImGui::BeginDisabled(!sh.enabled);
+        // Intensity: the camera's own value, or keys on its track.
+        {
+          const std::string property = iris::ShakeIntensityProperty(cam.id);
+          const double shown = s.project.PropertyValue(property, s.playhead, sh.intensity);
+          double edit = shown;
+          if (SliderDouble("Intensity", &edit, 0.0, 3.0, "%.2f"))
+          {
+            if (auto* t = s.project.FindTrack(property); t && !t->curve.Empty())
+            {
+              iris::ScalarKey k;
+              k.time = s.playhead;
+              k.value = edit;
+              t->curve.AddKey(k);
+              t->curve.UpdateAutoHandles();
+            }
+            else
+              sh.intensity = edit;
+            c = true;
+          }
+          KeyButton(s, property.c_str(), edit);
+          ImGui::SetItemTooltip("Key the intensity here: fade the shake in and out over the shot.");
+        }
+        bool custom = false;
+        custom |= SliderDouble("Position", &sh.amplitudePosition, 0.0, 10.0, "%.2f u");
+        custom |= SliderDouble("Rotation", &sh.amplitudeRotation, 0.0, 5.0, "%.2f deg");
+        custom |= SliderDouble("Frequency", &sh.frequency, 0.05, 10.0, "%.2f Hz");
+        if (ImGui::TreeNode("Per axis"))
+        {
+          custom |= DragVec3("Position x / y / z", &sh.positionAxes, 0.01f);
+          custom |= DragVec3("Pitch / yaw / roll", &sh.rotationAxes, 0.01f);
+          HelpMarker("The share of the amplitudes each axis gets (1 = all of it, 0 = none). Position axes are the "
+                     "map's x / y / z; z is up.");
+          ImGui::TreePop();
+        }
+        if (ImGui::TreeNode("Hits on markers"))
+        {
+          custom |= SliderDouble("Hit position", &sh.hitPosition, 0.0, 20.0, "%.2f u");
+          custom |= SliderDouble("Hit rotation", &sh.hitRotation, 0.0, 10.0, "%.2f deg");
+          custom |= SliderDouble("Dies out in", &sh.hitDecay, 0.05, 3.0, "%.2f s");
+          custom |= SliderDouble("Hit frequency", &sh.hitFrequency, 1.0, 30.0, "%.1f Hz");
+          for (const char* kind : {"kill", "trickshot", "beat", "note", "cut"})
+          {
+            const auto it = std::find(sh.hitMarkerKinds.begin(), sh.hitMarkerKinds.end(), kind);
+            bool on = it != sh.hitMarkerKinds.end();
+            if (ImGui::Checkbox(kind, &on))
+            {
+              if (on)
+                sh.hitMarkerKinds.emplace_back(kind);
+              else
+                sh.hitMarkerKinds.erase(it);
+              c = true;
+            }
+            ImGui::SameLine();
+          }
+          ImGui::NewLine();
+          HelpMarker("Every marker of a ticked kind jolts the camera: kills from the Moments panel, beats from the "
+                     "Music panel (Markers on beats), or your own markers. 0 hit amplitudes: no hits.");
+          ImGui::TreePop();
+        }
+        int seed = static_cast<int>(sh.seed);
         if (ImGui::InputInt("Seed", &seed))
         {
-          cam.shake.seed = static_cast<std::uint32_t>(std::max(0, seed));
+          sh.seed = static_cast<std::uint32_t>(std::max(0, seed));
           c = true;
         }
         HelpMarker("Deterministic noise of the cinematic time: the same frame always shakes the same way.");
-        if (c)
+        ImGui::EndDisabled();
+        if (custom)
+          sh.preset.clear();
+        if (c || custom)
           s.Commit("Edit shake", true);
       }
       ImGui::End();
@@ -3433,6 +3537,65 @@ namespace IW4Iris::Editor
     }
     s.selectedCamera = dolly.id;
     s.Commit("Paste keys");
+  }
+
+  void EaseMenuItems(Session& s, iris::CameraDef& cam)
+  {
+    auto apply = [&](const iris::Ease& ease, const char* what) {
+      int count = 0;
+      for (const auto i : s.selectedKeys)
+        if (i < cam.path.Size())
+        {
+          cam.path.MutableKeys()[i].ease = ease;
+          ++count;
+        }
+      if (count == 0)
+        return;
+      cam.path.InvalidateCache();
+      s.Commit(what);
+    };
+    auto presetItem = [&](const iris::EasePreset& p) {
+      const std::string id(p.id);
+      const bool favourite = s.settings.favoriteEases.contains(id);
+      ImGui::PushID(id.c_str());
+      if (ImGui::SmallButton(favourite ? Icons::STAR : "-"))
+      {
+        if (favourite)
+          s.settings.favoriteEases.erase(id);
+        else
+          s.settings.favoriteEases.insert(id);
+        SaveSettings(s);
+      }
+      ImGui::SetItemTooltip(favourite ? "Remove from the favourites" : "Add to the favourites (listed first)");
+      ImGui::SameLine();
+      if (ImGui::MenuItem(std::string(p.name).c_str(), nullptr, false, !s.selectedKeys.empty()))
+        apply(p.ease, "Ease keys");
+      ImGui::SetItemTooltip("%.*s", static_cast<int>(p.description.size()), p.description.data());
+      ImGui::PopID();
+    };
+    bool anyFavourite = false;
+    for (const auto& p : iris::EasePresets())
+      if (s.settings.favoriteEases.contains(std::string(p.id)))
+      {
+        presetItem(p);
+        anyFavourite = true;
+      }
+    if (anyFavourite)
+      ImGui::Separator();
+    for (const auto& p : iris::EasePresets())
+      if (!s.settings.favoriteEases.contains(std::string(p.id)))
+        presetItem(p);
+    ImGui::Separator();
+    const bool one = s.selectedKeys.size() == 1 && *s.selectedKeys.begin() < cam.path.Size();
+    if (ImGui::MenuItem("Copy ease", nullptr, false, one))
+    {
+      ui.easeClipboard = cam.path.Keys()[*s.selectedKeys.begin()].ease;
+      Notify("Ease copied");
+    }
+    if (!one)
+      ImGui::SetItemTooltip("Select one key to copy its ease.");
+    if (ImGui::MenuItem("Paste ease", nullptr, false, ui.easeClipboard.has_value() && !s.selectedKeys.empty()))
+      apply(*ui.easeClipboard, "Paste ease");
   }
 
   void AddMarker(Session& s)

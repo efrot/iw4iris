@@ -498,11 +498,21 @@ smooth, slower / faster, start at the playhead, clear.
 **Key interpolation.** *Smooth* (automatic tangents that never overshoot),
 *Linear*, *Catmull-Rom*, *Bézier* (with editable in / out tangents), *Hold*
 (a cut to the next key). *Ease in / out* slows the camera into and out of a
-key; *Tension* tightens a smooth key.
+key; *Tension* tightens a smooth key. *Ease shape* changes how the move
+arrives at the next key: *Overshoot* goes a little past it and settles back,
+*Bounce* lands and bounces off it, *Spring* swings around it (*Shape amount*
+sets how much). *Ease presets* (also right-click a key → *Ease*) apply a
+named ease to the selected keys; star the ones you use and they come
+first. *Copy ease* / *Paste ease* carry one key's ease to others.
 
-**Shake.** Handheld shake with position and rotation amplitude, frequency
-and a seed. It is computed from the timeline time, so the same frame always
-shakes the same way, also in recordings.
+**Shake.** Pick a preset (*Handheld*, *Walk*, *Run*, *Breathe*, *Vehicle*,
+*Earthquake*, *Drone*, *Explosion hit*) or set position and rotation
+amplitude, frequency, a share per axis and a seed yourself. *Intensity*
+can be keyed (the diamond) to fade the shake in and out. *Hits on markers*
+jolts the camera at every marker of the kinds you tick: kills from the
+Moments panel, beats from *Markers on beats*, or your own. All of it is
+computed from the timeline time, so the same frame always shakes the same
+way, also in recordings.
 
 ---
 

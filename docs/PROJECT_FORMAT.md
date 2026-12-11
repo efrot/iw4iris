@@ -76,7 +76,11 @@ killer is the world. Feeds are merged across plays, never invented.
 ```
 
 `interp`: `hold`, `linear`, `smooth`, `catmullRom`, `bezier` (the outgoing
-segment). `tangent`: `auto`, `aligned`, `free`, `flat`. Handles are
+segment). `ease` may also have `"shape"` (`curve`, `overshoot`, `bounce`,
+`spring`; how the outgoing segment arrives at the next key; written only
+when not `curve`) and `"amount"` (0–1). With a shape, `out` still softens
+the start and the next key's `in` is not used. A shape a version does not
+know reads as `curve` (IW4Iris 0.7; older versions ignore both members). `tangent`: `auto`, `aligned`, `free`, `flat`. Handles are
 `[seconds, value]` relative to the key and are written for Bézier and
 free / aligned keys. Property names: `film.brightness`, `film.contrast`,
 `film.desaturation`, `dof.nearBlur`, `dof.farBlur`, `sun.intensity`.
@@ -105,6 +109,14 @@ player, turning with them; uses `orbit.distance`, `orbit.height`,
 `orbit.startAngle` and `orbit.shoulder`; 0.4). Older versions read the two
 new modes as `dolly` with a warning. `rotation`: `quaternion` or `euler`.
 `fov` values are the true horizontal field of view of the output.
+`shake` may also have (IW4Iris 0.7, each written only when not the
+default; older versions ignore them): `positionAxes` `[x, y, z]` and
+`rotationAxes` `[pitch, yaw, roll]` (share of the amplitudes, default
+`[1,1,1]` and `[1,1,0.5]`), `intensity` (0–3, default 1; keyed by the
+property track `camera.<id>.shake`), `hits`
+`{ "position", "rotation", "decay", "frequency", "markerKinds": ["kill"] }`
+(a decaying shake starting at each marker of those kinds) and `preset`
+(the preset it was made from).
 `target.kind`: `none`, `point`, `player`, `entity` (entity number). A player
 target has `index` (the client slot when it was chosen) and, since 0.4,
 `name`: the player is found by name, the slot only decides between two

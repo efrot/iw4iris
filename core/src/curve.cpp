@@ -54,6 +54,32 @@ namespace iris
         return std::nullopt;
     }
 
+    std::string_view ToString(EaseShape shape)
+    {
+        switch (shape)
+        {
+            case EaseShape::Curve: return "curve";
+            case EaseShape::Overshoot: return "overshoot";
+            case EaseShape::Bounce: return "bounce";
+            case EaseShape::Spring: return "spring";
+        }
+        return "curve";
+    }
+
+    std::optional<EaseShape> EaseShapeFromString(std::string_view text)
+    {
+        if (text == "curve") return EaseShape::Curve;
+        if (text == "overshoot") return EaseShape::Overshoot;
+        if (text == "bounce") return EaseShape::Bounce;
+        if (text == "spring") return EaseShape::Spring;
+        return std::nullopt;
+    }
+
+    bool IsDefaultEase(const Ease& ease)
+    {
+        return ease.in == 0.0 && ease.out == 0.0 && ease.shape == EaseShape::Curve;
+    }
+
     namespace
     {
         double BezierComponent(double p0, double p1, double p2, double p3, double u)
@@ -135,6 +161,99 @@ namespace iris
         const double x2 = easeIn > 0.0 ? 1.0 - easeIn : 2.0 / 3.0;
         const double y2 = easeIn > 0.0 ? 1.0 : 2.0 / 3.0;
         return CubicBezierTiming(x1, y1, x2, y2, fraction);
+    }
+
+    double EaseShapeTiming(EaseShape shape, double amount, double x)
+    {
+        amount = Clamp(amount, 0.0, 1.0);
+        if (x <= 0.0)
+            return 0.0;
+        if (x >= 1.0)
+            return 1.0;
+        switch (shape)
+        {
+            case EaseShape::Curve:
+                return x;
+            case EaseShape::Overshoot:
+            {
+                // Cubic ease-out with a pull past the end: f(0) = 0,
+                // f(1) = 1, f'(1) = 0; s = 0 is a plain cubic ease-out.
+                const double s = 3.4 * amount;
+                const double y = x - 1.0;
+                return 1.0 + (s + 1.0) * y * y * y + s * y * y;
+            }
+            case EaseShape::Bounce:
+            {
+                // A ball dropped onto the key: a fall of duration 1, then
+                // bounces whose duration and height shrink with the
+                // restitution e (bounce k lasts 2 e^k and peaks at e^2k).
+                const double e = 0.25 + 0.45 * amount;
+                constexpr int kBounces = 4;
+                double total = 1.0;
+                for (int k = 1; k <= kBounces; ++k)
+                    total += 2.0 * std::pow(e, k);
+                const double t = x * total;
+                if (t < 1.0)
+                    return t * t;
+                double start = 1.0;
+                for (int k = 1; k <= kBounces; ++k)
+                {
+                    const double half = std::pow(e, k);
+                    if (t <= start + 2.0 * half)
+                    {
+                        const double d = (t - (start + half)) / half;
+                        return 1.0 - std::pow(e, 2 * k) * (1.0 - d * d);
+                    }
+                    start += 2.0 * half;
+                }
+                return 1.0;
+            }
+            case EaseShape::Spring:
+            {
+                // Damped swing around the key, corrected so it ends exactly
+                // on it: more amount, more swings and less damping.
+                const double omega = kPi * (2.0 + 4.0 * amount);
+                const double damping = 7.0 - 4.0 * amount;
+                auto raw = [&](double v) { return 1.0 - std::exp(-damping * v) * std::cos(omega * v); };
+                return raw(x) + x * (1.0 - raw(1.0));
+            }
+        }
+        return x;
+    }
+
+    double ApplyEase(double fraction, const Ease& leaving, const Ease& arriving)
+    {
+        if (leaving.shape == EaseShape::Curve)
+            return ApplyEase(fraction, leaving.out, arriving.in);
+        return EaseShapeTiming(leaving.shape, leaving.amount, ApplyEase(fraction, leaving.out, 0.0));
+    }
+
+    namespace
+    {
+        constexpr EasePreset kEasePresets[] = {
+            {"linear", "Linear", "Constant speed, no easing.", {0.0, 0.0, EaseShape::Curve, 0.5}},
+            {"ease", "Ease in and out", "Starts and stops softly.", {0.5, 0.5, EaseShape::Curve, 0.5}},
+            {"gentle", "Gentle", "A light ease at both ends.", {0.25, 0.25, EaseShape::Curve, 0.5}},
+            {"strong", "Strong", "A long, slow start and stop.", {0.85, 0.85, EaseShape::Curve, 0.5}},
+            {"ease-in", "Ease in", "Arrives softly at each key, leaves at speed.", {0.5, 0.0, EaseShape::Curve, 0.5}},
+            {"ease-out", "Ease out", "Leaves each key softly, arrives at speed.", {0.0, 0.5, EaseShape::Curve, 0.5}},
+            {"overshoot", "Overshoot", "Goes a little past the next key and settles back.", {0.0, 0.0, EaseShape::Overshoot, 0.5}},
+            {"overshoot-strong", "Strong overshoot", "Goes well past the next key.", {0.0, 0.0, EaseShape::Overshoot, 1.0}},
+            {"bounce", "Bounce", "Lands on the next key and bounces off it.", {0.0, 0.0, EaseShape::Bounce, 0.5}},
+            {"bounce-soft", "Small bounce", "Lands with a few small bounces.", {0.0, 0.0, EaseShape::Bounce, 0.0}},
+            {"spring", "Spring", "Swings around the next key and settles.", {0.0, 0.0, EaseShape::Spring, 0.5}},
+            {"spring-soft", "Soft spring", "One small swing, then settles.", {0.0, 0.0, EaseShape::Spring, 0.0}},
+        };
+    }  // namespace
+
+    std::span<const EasePreset> EasePresets() { return kEasePresets; }
+
+    const EasePreset* FindEasePreset(std::string_view id)
+    {
+        for (const auto& p : kEasePresets)
+            if (p.id == id)
+                return &p;
+        return nullptr;
     }
 
     std::size_t ScalarCurve::AddKey(const ScalarKey& key)
@@ -247,7 +366,7 @@ namespace iris
             case Interpolation::Hold:
                 return a.value;
             case Interpolation::Linear:
-                return Lerp(a.value, b.value, ApplyEase(f, a.ease.out, b.ease.in));
+                return Lerp(a.value, b.value, ApplyEase(f, a.ease, b.ease));
             case Interpolation::Bezier:
             {
                 // Handles are clamped inside the segment so x(u) stays monotonic.
@@ -263,7 +382,7 @@ namespace iris
             case Interpolation::CatmullRom:
             default:
             {
-                const double u = ApplyEase(f, a.ease.out, b.ease.in);
+                const double u = ApplyEase(f, a.ease, b.ease);
                 const double m0 = (a.tangentMode == TangentMode::Auto || a.tangentMode == TangentMode::Flat)
                                       ? AutoSlope(i)
                                       : (a.outHandle.dt > 1e-12 ? a.outHandle.dv / a.outHandle.dt : 0.0);

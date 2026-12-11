@@ -112,6 +112,7 @@ namespace IW4Iris::Editor
     // (focusing a panel that is not drawn yet does not pick its tab).
     std::vector<Panel> focusNext;
     bool selectExperiments = false;  // Diagnostics opens on its Experiments tab
+    std::optional<iris::Ease> easeClipboard;  // Copy ease / Paste ease (keys)
     bool layoutBuilt = false;
     bool resetLayout = false;
     ImGuiID dockspace = 0;
@@ -271,6 +272,10 @@ namespace IW4Iris::Editor
   void DeleteSelectedKeys(Session& s);
   void CopySelectedKeys(Session& s);
   void PasteKeys(Session& s);
+  // The ease menu for the selected camera keys: presets (favourites first),
+  // copy / paste ease, star the presets. Used by the key's context menu and
+  // the key inspector.
+  void EaseMenuItems(Session& s, iris::CameraDef& camera);
   void AddMarker(Session& s);
   void SaveProject(Session& s);        // Ctrl+S: save, or "save as" for a new project
   void UseWorkspace(const std::string& name);

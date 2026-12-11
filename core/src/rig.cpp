@@ -2,6 +2,7 @@
 // Copyright (C) 2026 IW4Iris contributors. Licensed under GPL-3.0-or-later.
 #include "iris/rig.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace iris
@@ -55,17 +56,134 @@ namespace iris
 
     CameraState ApplyShake(const CameraState& state, const ShakeSettings& shake, double t)
     {
+        static const std::vector<Marker> noMarkers;
+        return ApplyShake(state, shake, t, shake.intensity, noMarkers);
+    }
+
+    CameraState ApplyShake(const CameraState& state, const ShakeSettings& shake, double t, double intensity,
+                           const std::vector<Marker>& markers)
+    {
         if (!shake.enabled)
             return state;
-        CameraState s = state;
+        intensity = Clamp(intensity, 0.0, 3.0);
+        Vec3 offset;
+        Vec3 rotation;  // pitch, yaw, roll
         const double ft = t * std::max(shake.frequency, 0.0);
-        s.position += Vec3{ShakeNoise(ft, shake.seed, 0), ShakeNoise(ft, shake.seed, 1), ShakeNoise(ft, shake.seed, 2)} *
-                      shake.amplitudePosition;
-        s.angles.pitch += ShakeNoise(ft, shake.seed, 3) * shake.amplitudeRotation;
-        s.angles.yaw += ShakeNoise(ft, shake.seed, 4) * shake.amplitudeRotation;
-        s.angles.roll += ShakeNoise(ft, shake.seed, 5) * shake.amplitudeRotation * 0.5;
+        offset += Vec3{ShakeNoise(ft, shake.seed, 0), ShakeNoise(ft, shake.seed, 1), ShakeNoise(ft, shake.seed, 2)} *
+                  shake.amplitudePosition;
+        rotation += Vec3{ShakeNoise(ft, shake.seed, 3), ShakeNoise(ft, shake.seed, 4), ShakeNoise(ft, shake.seed, 5)} *
+                    shake.amplitudeRotation;
+
+        // Hits: each marker of a chosen kind starts a fast shake that dies out
+        // exponentially; its noise channels depend on the marker's index so
+        // two hits do not shake the same way.
+        if ((shake.hitPosition > 0.0 || shake.hitRotation > 0.0) && !shake.hitMarkerKinds.empty())
+        {
+            const double decay = std::max(shake.hitDecay, 0.01);
+            const double fh = std::max(shake.hitFrequency, 0.0);
+            for (std::size_t i = 0; i < markers.size(); ++i)
+            {
+                const auto& m = markers[i];
+                const double age = t - m.time;
+                if (age < 0.0 || age > decay * 8.0)
+                    continue;
+                if (std::find(shake.hitMarkerKinds.begin(), shake.hitMarkerKinds.end(), m.kind) == shake.hitMarkerKinds.end())
+                    continue;
+                // Rises over the first 15 ms so the cut into the hit is not a jump.
+                const double envelope = std::exp(-age / decay) * std::min(1.0, age / 0.015);
+                const std::uint32_t seed = shake.seed * 31u + static_cast<std::uint32_t>(i) * 977u + 17u;
+                const double ht = age * fh;
+                offset += Vec3{ShakeNoise(ht, seed, 0), ShakeNoise(ht, seed, 1), ShakeNoise(ht, seed, 2)} *
+                          (shake.hitPosition * envelope);
+                rotation += Vec3{ShakeNoise(ht, seed, 3), ShakeNoise(ht, seed, 4), ShakeNoise(ht, seed, 5)} *
+                            (shake.hitRotation * envelope);
+            }
+        }
+
+        CameraState s = state;
+        s.position += Vec3{offset.x * shake.positionAxes.x, offset.y * shake.positionAxes.y,
+                           offset.z * shake.positionAxes.z} *
+                      intensity;
+        s.angles.pitch += rotation.x * shake.rotationAxes.x * intensity;
+        s.angles.yaw += rotation.y * shake.rotationAxes.y * intensity;
+        s.angles.roll += rotation.z * shake.rotationAxes.z * intensity;
         s.orientation = AnglesToQuat(s.angles);
         return s;
+    }
+
+    std::string ShakeIntensityProperty(std::string_view cameraId)
+    {
+        return "camera." + std::string(cameraId) + ".shake";
+    }
+
+    namespace
+    {
+        ShakeSettings MakeShake(double position, double rotation, double frequency, Vec3 positionAxes, Vec3 rotationAxes)
+        {
+            ShakeSettings s;
+            s.enabled = true;
+            s.amplitudePosition = position;
+            s.amplitudeRotation = rotation;
+            s.frequency = frequency;
+            s.positionAxes = positionAxes;
+            s.rotationAxes = rotationAxes;
+            return s;
+        }
+
+        ShakeSettings MakeHit()
+        {
+            ShakeSettings s = MakeShake(0.0, 0.0, 1.4, {1, 1, 1}, {1, 1, 0.5});
+            s.hitPosition = 6.0;
+            s.hitRotation = 2.5;
+            s.hitDecay = 0.45;
+            s.hitFrequency = 10.0;
+            return s;
+        }
+
+        const std::vector<ShakePreset>& Presets()
+        {
+            static const std::vector<ShakePreset> presets = {
+                {"handheld", "Handheld", "A camera held by hand: slow, small drift on every axis.",
+                 MakeShake(0.6, 0.35, 1.4, {1, 1, 1}, {1, 1, 0.5})},
+                {"walk", "Walk", "Walking with the camera: an up-and-down step rhythm.",
+                 MakeShake(0.8, 0.4, 1.9, {0.5, 0.5, 1}, {1, 0.6, 0.6})},
+                {"run", "Run", "Running: stronger, faster steps.", MakeShake(2.0, 1.0, 2.8, {0.6, 0.6, 1}, {1, 0.8, 0.8})},
+                {"breathe", "Breathe", "A camera on a tripod held by someone breathing: barely moves.",
+                 MakeShake(0.25, 0.12, 0.3, {0.3, 0.3, 1}, {1, 0.4, 0.2})},
+                {"vehicle", "Vehicle", "Mounted on a vehicle: a fine, fast rumble.",
+                 MakeShake(0.5, 0.25, 7.0, {0.4, 0.4, 1}, {0.8, 0.4, 1})},
+                {"earthquake", "Earthquake", "The ground shakes: large, fast movement.",
+                 MakeShake(3.0, 0.8, 5.0, {1, 1, 0.6}, {0.8, 0.5, 1})},
+                {"drone", "Drone", "A hovering drone: slow drift and a little roll.",
+                 MakeShake(1.5, 0.3, 0.45, {1, 1, 0.5}, {0.3, 0.5, 1})},
+                {"hit", "Explosion hit", "Still, but every kill marker (or the kinds you choose) jolts the camera.",
+                 MakeHit()},
+            };
+            return presets;
+        }
+    }  // namespace
+
+    std::span<const ShakePreset> ShakePresets() { return Presets(); }
+
+    const ShakePreset* FindShakePreset(std::string_view id)
+    {
+        for (const auto& p : Presets())
+            if (p.id == id)
+                return &p;
+        return nullptr;
+    }
+
+    void ApplyShakePreset(ShakeSettings& shake, const ShakePreset& preset)
+    {
+        const auto seed = shake.seed;
+        const auto intensity = shake.intensity;
+        const auto kinds = shake.hitMarkerKinds;
+        shake = preset.settings;
+        shake.seed = seed;
+        shake.intensity = intensity;
+        shake.hitMarkerKinds = kinds;
+        shake.enabled = true;
+        shake.preset = std::string(preset.id);
     }
 
     std::optional<CameraState> EvaluateCamera(const CameraDef& camera, double t, const RigContext& context)
@@ -164,8 +282,12 @@ namespace iris
                 break;
             }
         }
-        if (out && camera.mode != CameraMode::FirstPerson && camera.mode != CameraMode::ThirdPerson)
-            out = ApplyShake(*out, camera.shake, t);
+        if (out && camera.shake.enabled && camera.mode != CameraMode::FirstPerson && camera.mode != CameraMode::ThirdPerson)
+            out = context.project
+                      ? ApplyShake(*out, camera.shake, t,
+                                   context.project->PropertyValue(ShakeIntensityProperty(camera.id), t, camera.shake.intensity),
+                                   context.project->markers)
+                      : ApplyShake(*out, camera.shake, t);
         return out;
     }
 

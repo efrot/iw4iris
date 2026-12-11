@@ -58,7 +58,19 @@ namespace iris::detail
         return std::isfinite(v) ? v : fallback;
     }
 
-    inline json EaseJson(const Ease& e) { return {{"in", e.in}, {"out", e.out}}; }
+    // "shape" and "amount" are written only for a shape other than the
+    // curve, so projects without shapes stay as they were; an unknown shape
+    // (from a newer version) reads as the curve.
+    inline json EaseJson(const Ease& e)
+    {
+        json j{{"in", e.in}, {"out", e.out}};
+        if (e.shape != EaseShape::Curve)
+        {
+            j["shape"] = ToString(e.shape);
+            j["amount"] = e.amount;
+        }
+        return j;
+    }
     inline Ease EaseFrom(const json& j)
     {
         Ease e;
@@ -66,6 +78,8 @@ namespace iris::detail
         {
             e.in = Clamp(GetNumber(j, "in", 0.0), 0.0, 1.0);
             e.out = Clamp(GetNumber(j, "out", 0.0), 0.0, 1.0);
+            e.shape = EaseShapeFromString(Get<std::string>(j, "shape", "curve")).value_or(EaseShape::Curve);
+            e.amount = Clamp(GetNumber(j, "amount", 0.5), 0.0, 1.0);
         }
         return e;
     }
@@ -76,7 +90,7 @@ namespace iris::detail
                {"v", k.value},
                {"interp", ToString(k.interpolation)},
                {"tangent", ToString(k.tangentMode)}};
-        if (k.ease.in != 0.0 || k.ease.out != 0.0)
+        if (!IsDefaultEase(k.ease))
             j["ease"] = EaseJson(k.ease);
         if (k.interpolation == Interpolation::Bezier || k.tangentMode == TangentMode::Free ||
             k.tangentMode == TangentMode::Aligned)

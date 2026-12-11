@@ -52,6 +52,8 @@ the game yet, whatever its state.
 | Graphic tracking: world, actor attach point, billboard, camera lens, parenting | Unit-tested (maths) | in-game bone reports unverified |
 | View / projection maths for renderer, gizmos and picking | Unit-tested | both depth conventions |
 | Deterministic shake | Unit-tested | |
+| Ease shapes (overshoot, bounce, spring with an amount) and 12 ease presets; saved per key, older files read unchanged (A4.4) | Unit-tested (core); editor Windows-built | Key inspector *Ease shape* / *Ease presets*, key menu → *Ease* (favourites first, copy / paste ease); graph-editor keys (property tracks) use shapes from files but have no shape control yet |
+| Shake presets (handheld, walk, run, breathe, vehicle, earthquake, drone, explosion hit), per-axis amounts, keyable intensity, hits on markers (kill, beat, ...) (A4.3) | Unit-tested (core); editor Windows-built | the previous shake is the *Handheld* preset and gives exactly the same frames (tested) |
 
 ## Editor and engine integration
 

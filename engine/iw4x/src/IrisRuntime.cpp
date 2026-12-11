@@ -438,6 +438,9 @@ namespace IW4Iris::Runtime
           return std::nullopt;
         return iris::PlayerView{eyes->position, eyes->angles, eyes->exact};
       };
+      // Keyed shake intensity and shake hits on markers (the context is used
+      // while the session is locked).
+      ctx.project = &s.project;
       return ctx;
     }
   }

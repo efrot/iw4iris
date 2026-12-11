@@ -309,6 +309,29 @@ folder `iw4iris\experiments\<time>-<id>` (or a support bundle).
 10. Help → Diagnostics → Overview → *Save a support bundle*. **Expect** an
     `experiments` section with the latest result of each.
 
+### 15. Ease shapes and shake presets (A4.4, A4.3)
+
+1. A dolly with three keys a few seconds apart. Select the first key; in
+   the inspector set *Ease shape* to *Overshoot*. **Expect** the path in
+   the viewport to go past the second key and come back; playback does the
+   same. *Bounce*: the camera reaches the second key and moves back off
+   it a few times. *Spring*: swings around it. *Shape amount* changes how
+   much.
+2. Right-click a key → *Ease* → star *Bounce*. **Expect** *Bounce* listed
+   first from then on (also after a restart). *Copy ease* on one key,
+   select two others, *Paste ease*: both get the same ease.
+3. Save, close and open the project: the shapes are still there.
+4. Inspector → *Shake*: pick *Walk*, play. **Expect** an up-and-down step
+   rhythm; *Earthquake* shakes strongly; *Breathe* barely moves. Changing a
+   slider shows "Custom".
+5. Key *Intensity* at 0 at the start and at 1 two seconds later (diamond).
+   **Expect** the shake to fade in.
+6. Moments panel → add a kill as a marker; *Shake* → *Explosion hit*.
+   **Expect** a jolt at the marker that dies out in about half a second;
+   untick *kill* and it is gone.
+7. Record the same 5 seconds twice. **Expect** identical frames (the shake
+   depends only on the time).
+
 ### Extended (later releases)
 
 * Rewind correctness: a frame reached by seeking backwards must equal the

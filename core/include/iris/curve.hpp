@@ -7,6 +7,7 @@
 #pragma once
 
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -47,6 +48,21 @@ namespace iris
         bool operator==(const Handle&) const = default;
     };
 
+    // The timing shape of the segment leaving a key (like its
+    // interpolation). Curve is the eased cubic timing given by the two
+    // strengths; the others describe how the segment arrives at the next
+    // key.
+    enum class EaseShape
+    {
+        Curve,      // eased cubic timing from the out / in strengths
+        Overshoot,  // goes past the next key and settles back onto it
+        Bounce,     // reaches the next key and bounces back off it, dying out
+        Spring,     // swings around the next key, dying out
+    };
+
+    std::string_view ToString(EaseShape shape);
+    std::optional<EaseShape> EaseShapeFromString(std::string_view text);
+
     // Temporal easing (After Effects style "influence"): 0 is no easing,
     // 1 is a fully eased stop at the key. Applies to every interpolation but
     // Hold and Bezier (which has explicit handles instead).
@@ -54,8 +70,17 @@ namespace iris
     {
         double in = 0.0;   // easing as the curve arrives at this key
         double out = 0.0;  // easing as the curve leaves this key
+        // Shape of the segment leaving this key and its strength (0..1).
+        // With a shape other than Curve, `out` still softens the start and
+        // the shape decides the arrival (the next key's `in` is not used).
+        EaseShape shape = EaseShape::Curve;
+        double amount = 0.5;
         bool operator==(const Ease&) const = default;
     };
+
+    // True for "no easing": both strengths 0 and the plain curve shape
+    // (what a project leaves out of a key).
+    bool IsDefaultEase(const Ease& ease);
 
     struct ScalarKey
     {
@@ -76,6 +101,29 @@ namespace iris
     // Maps a segment's linear time fraction to the eased fraction given the
     // ease leaving the first key and arriving at the second.
     double ApplyEase(double fraction, double easeOut, double easeIn);
+
+    // A shape's timing at x in [0, 1]: 0 at 0 and exactly 1 at 1; Overshoot
+    // and Spring go above 1 on the way, Bounce stays at or below 1. `amount`
+    // (0..1) is the strength: overshoot distance, bounce height, spring
+    // swing. Curve is the identity (its easing comes from the strengths).
+    double EaseShapeTiming(EaseShape shape, double amount, double x);
+
+    // The eased fraction of the segment leaving the key with ease `leaving`
+    // towards the key with ease `arriving` (shape included). Same as the
+    // two-number form for the Curve shape.
+    double ApplyEase(double fraction, const Ease& leaving, const Ease& arriving);
+
+    // Named eases for the ease menu (applied to the selected keys).
+    struct EasePreset
+    {
+        std::string_view id;
+        std::string_view name;
+        std::string_view description;
+        Ease ease;
+    };
+
+    std::span<const EasePreset> EasePresets();
+    const EasePreset* FindEasePreset(std::string_view id);
 
     class ScalarCurve
     {

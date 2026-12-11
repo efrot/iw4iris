@@ -4,6 +4,15 @@
 
 ### Added
 
+* **Ease shapes and presets**: a key's move can now overshoot, bounce or
+  spring into the next key, with an amount; twelve named eases (right-click
+  a key → *Ease*, or *Ease presets* in the key inspector) with favourites,
+  and *Copy ease* / *Paste ease*. Projects without shapes are saved exactly
+  as before.
+* **Shake presets**: Handheld, Walk, Run, Breathe, Vehicle, Earthquake,
+  Drone and Explosion hit; a share per axis; a keyable intensity; and hits
+  that jolt the camera at kill, beat or other markers. Deterministic, like
+  the handheld shake (which is now the *Handheld* preset, frame for frame).
 * **Texture Studio** (launcher → *Textures*): browse every texture of the
   game (18,929 in a full installation, IW4x's own included), search them, look at them in
   colour, alpha or single channels with zoom and pixel values, save them

@@ -8,6 +8,10 @@
 
 #include <functional>
 #include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include "iris/camera.hpp"
 #include "iris/project.hpp"
@@ -34,6 +38,9 @@ namespace iris
         // The game's own view, for first / third person cameras.
         std::optional<CameraState> gameView;
         double aspect = 16.0 / 9.0;
+        // The project, for keyed shake intensity and shake hits on markers
+        // (none: the camera's own intensity, no hits).
+        const Project* project = nullptr;
     };
 
     // Resolves the camera at cinematic time t. Returns none when the mode
@@ -47,6 +54,26 @@ namespace iris
     double ShakeNoise(double t, std::uint32_t seed, int channel);
     // Applies the shake of `shake` at time t to a camera state.
     CameraState ApplyShake(const CameraState& state, const ShakeSettings& shake, double t);
+    // The same with an intensity (instead of shake.intensity) and hits from
+    // the markers whose kind is in shake.hitMarkerKinds.
+    CameraState ApplyShake(const CameraState& state, const ShakeSettings& shake, double t, double intensity,
+                           const std::vector<Marker>& markers);
+
+    // The property track that keys a camera's shake intensity.
+    std::string ShakeIntensityProperty(std::string_view cameraId);
+
+    // Named shakes. Applying one keeps the seed, the intensity and which
+    // markers cause hits, and turns the shake on.
+    struct ShakePreset
+    {
+        std::string_view id;
+        std::string_view name;
+        std::string_view description;
+        ShakeSettings settings;
+    };
+    std::span<const ShakePreset> ShakePresets();
+    const ShakePreset* FindShakePreset(std::string_view id);
+    void ApplyShakePreset(ShakeSettings& shake, const ShakePreset& preset);
 
     // ------------------------------------------------------------ free camera
 

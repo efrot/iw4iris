@@ -70,6 +70,21 @@ namespace iris
         double amplitudeRotation = 0.35; // degrees
         double frequency = 1.4;          // Hz
         std::uint32_t seed = 1;
+        // Per-axis share of the amplitudes: position x / y / z (world) and
+        // rotation pitch / yaw / roll.
+        Vec3 positionAxes{1.0, 1.0, 1.0};
+        Vec3 rotationAxes{1.0, 1.0, 0.5};
+        // Overall strength (0..3); keyable through the property track
+        // ShakeIntensityProperty(camera id).
+        double intensity = 1.0;
+        // Hits: a short, fast shake that starts at every marker of these
+        // kinds (kill, beat, note, ...) and dies out. 0 amplitudes: no hits.
+        double hitPosition = 0.0;      // units at the moment of the hit
+        double hitRotation = 0.0;      // degrees
+        double hitDecay = 0.4;         // seconds to fall to 37 %
+        double hitFrequency = 9.0;     // Hz
+        std::vector<std::string> hitMarkerKinds{"kill"};
+        std::string preset;            // the preset it was made from ("" custom)
         bool operator==(const ShakeSettings&) const = default;
     };
 

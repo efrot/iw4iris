@@ -128,6 +128,7 @@ namespace IW4Iris
       u.favoriteMaps = j.value("favoriteMaps", u.favoriteMaps);
       u.recentMaps = j.value("recentMaps", u.recentMaps);
       u.favoritePlayers = j.value("favoritePlayers", u.favoritePlayers);
+      u.favoriteEases = j.value("favoriteEases", u.favoriteEases);
       u.fontFolders = j.value("fontFolders", u.fontFolders);
       u.guideThirds = j.value("guideThirds", u.guideThirds);
       u.guideCentre = j.value("guideCentre", u.guideCentre);
@@ -172,6 +173,7 @@ namespace IW4Iris
                            {"favoriteMaps", u.favoriteMaps},
                            {"recentMaps", u.recentMaps},
                            {"favoritePlayers", u.favoritePlayers},
+                           {"favoriteEases", u.favoriteEases},
                            {"fontFolders", u.fontFolders},
                            {"guideThirds", u.guideThirds},
                            {"guideCentre", u.guideCentre},
