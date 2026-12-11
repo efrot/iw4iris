@@ -627,11 +627,18 @@ namespace IW4Iris::Runtime
           s.demoLengthFitted = st.demoDuration;
           const double searchEnd = project.timeRemap.timelineStart + st.demoDuration * 50.0 + 60.0;
           const double length = project.timeRemap.CinematicTime(st.demoDuration, searchEnd) - project.timeline.start;
-          if (iris::FitTimelineToSource(project.timeline, length, project.ContentEnd()))
+          if (iris::FitTimelineToSource(project.timeline, length, project.ContentEnd(), s.timelineFitEnd))
           {
             s.Commit("Fit the timeline to the demo");
             Log::Info("Timeline fitted to the demo: {:.2f} s", length);
           }
+          // Remembered only while the timeline ends with this demo: one the
+          // user made longer is never shortened.
+          const double frame = 1.0 / std::max(1.0, project.timeline.frameRate.Fps());
+          if (std::abs(project.timeline.end - (project.timeline.start + length)) <= frame)
+            s.timelineFitEnd = project.timeline.end;
+          else
+            s.timelineFitEnd.reset();
           s.timelineFitRequested = true;
         }
       }
@@ -812,6 +819,7 @@ namespace IW4Iris::Runtime
     auto& s = GetSession();
     std::lock_guard _(s.mutex);
     s.project = std::move(*result.project);
+    s.timelineFitEnd.reset();
     s.projectFile = path;
     s.dirty = result.migrated;
     s.selectedKeys.clear();
@@ -845,6 +853,7 @@ namespace IW4Iris::Runtime
     auto& s = GetSession();
     std::lock_guard _(s.mutex);
     s.project = iris::MakeDefaultProject("Untitled");
+    s.timelineFitEnd.reset();
     s.projectFile.clear();
     s.dirty = false;
     s.selectedKeys.clear();

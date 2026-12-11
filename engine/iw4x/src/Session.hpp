@@ -129,6 +129,7 @@ namespace IW4Iris
     bool scrubbing = false;       // the timeline's ruler is being dragged
     bool timelineFitRequested = false;  // the timeline view should show everything (new demo, new project)
     double demoLengthFitted = 0.0;      // demo length the timeline was fitted to (0: none yet)
+    std::optional<double> timelineFitEnd;  // timeline end the last fit left (a shorter demo may refit it)
 
     // Editor
     bool editorVisible = false;

@@ -185,7 +185,7 @@ namespace iris
         return hi;
     }
 
-    bool FitTimelineToSource(TimelineSettings& tl, double length, double contentEnd)
+    bool FitTimelineToSource(TimelineSettings& tl, double length, double contentEnd, std::optional<double> lastFitEnd)
     {
         if (!(length > 0.0) || !std::isfinite(length))
             return false;
@@ -204,7 +204,9 @@ namespace iris
             const TimelineSettings defaults;
             const bool untouched = tl.start == defaults.start && tl.end == defaults.end &&
                                    tl.inPoint == defaults.inPoint && tl.outPoint == defaults.outPoint;
-            if (untouched && contentEnd <= end)
+            const bool asFitted = lastFitEnd && std::abs(tl.end - *lastFitEnd) <= frame &&
+                                  std::abs(tl.inPoint - tl.start) <= frame && std::abs(tl.outPoint - tl.end) <= frame;
+            if ((untouched || asFitted) && contentEnd <= end)
             {
                 tl.end = end;
                 tl.outPoint = end;

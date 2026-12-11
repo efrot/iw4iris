@@ -164,8 +164,11 @@ namespace iris
     // once it is known: a shorter timeline grows to the source, and an out
     // point that was at the old end follows it. An untouched default timeline
     // (0..10 s, in/out at its ends) that is longer than the source shrinks to
-    // it, unless content (keys, clips) lies beyond. Returns true on a change.
-    bool FitTimelineToSource(TimelineSettings& timeline, double length, double contentEnd);
+    // it, unless content (keys, clips) lies beyond. So does a timeline still
+    // exactly as the previous fit left it (end at `lastFitEnd`, in/out at its
+    // ends): another, shorter demo was opened. Returns true on a change.
+    bool FitTimelineToSource(TimelineSettings& timeline, double length, double contentEnd,
+                             std::optional<double> lastFitEnd = std::nullopt);
 
     // Frames of a recording range [in, out): the first frame index and the
     // number of frames, at the given rate.

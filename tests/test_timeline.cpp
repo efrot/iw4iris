@@ -127,6 +127,27 @@ TEST_CASE("timeline: fits a demo's length once it is known")
     edited.end = 20.0;
     edited.outPoint = 20.0;
     CHECK(!FitTimelineToSource(edited, 6.0, 0.0));
+
+    // A timeline fitted to a long demo follows a shorter demo opened after
+    // it, as long as it is as that fit left it ...
+    TimelineSettings refit;
+    CHECK(FitTimelineToSource(refit, 1360.0, 0.0));
+    CHECK(FitTimelineToSource(refit, 233.4, 0.0, 1360.0));
+    CHECK_NEAR(refit.end, 233.4, 1e-9);
+    CHECK_NEAR(refit.outPoint, 233.4, 1e-9);
+    // ... not when it was changed since (an in point set), not over content,
+    // and not without knowing the previous fit.
+    TimelineSettings inSet;
+    CHECK(FitTimelineToSource(inSet, 1360.0, 0.0));
+    inSet.inPoint = 12.0;
+    CHECK(!FitTimelineToSource(inSet, 233.4, 0.0, 1360.0));
+    TimelineSettings keysLate;
+    CHECK(FitTimelineToSource(keysLate, 1360.0, 0.0));
+    CHECK(!FitTimelineToSource(keysLate, 233.4, 400.0, 1360.0));
+    TimelineSettings noRecord;
+    CHECK(FitTimelineToSource(noRecord, 1360.0, 0.0));
+    CHECK(!FitTimelineToSource(noRecord, 233.4, 0.0));
+    CHECK_NEAR(noRecord.end, 1360.0, 1e-9);
     // Unknown lengths are ignored.
     TimelineSettings same;
     CHECK(!FitTimelineToSource(same, 0.0, 0.0));
