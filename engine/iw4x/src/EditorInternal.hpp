@@ -108,6 +108,9 @@ namespace IW4Iris::Editor
     bool show[static_cast<int>(Panel::Count)]{};
     std::string workspace = "Cinematic";
     int step = -1;            // the step bar's current step (-1: none chosen)
+    // Panels to bring to the front once they have been drawn this frame
+    // (focusing a panel that is not drawn yet does not pick its tab).
+    std::vector<Panel> focusNext;
     bool layoutBuilt = false;
     bool resetLayout = false;
     ImGuiID dockspace = 0;

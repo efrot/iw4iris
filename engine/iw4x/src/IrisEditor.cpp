@@ -185,8 +185,7 @@ namespace IW4Iris::Editor
           for (const auto p : w.panels)
             Shown(p) = true;
           ui.workspace = name;
-          for (const auto p : w.panels)
-            ImGui::SetWindowFocus(PanelName(p));
+          ui.focusNext = w.panels;
           return;
         }
     }
@@ -537,6 +536,8 @@ namespace IW4Iris::Editor
 
     // ------------------------------------------------------------ toolbar
 
+    std::string MapLabel(const std::string& raw);  // the map's name as players know it (below)
+
     void DrawToolbar(Session& s)
     {
       const auto* vp = ImGui::GetMainViewport();
@@ -729,7 +730,7 @@ namespace IW4Iris::Editor
 
       // Right side: demo and map
       std::string right = s.status.demoPlaying ? (std::string(Icons::FILM) + "  " + s.status.demoName)
-                                               : (s.status.cgameReady ? std::string(Icons::MAP) + "  " + s.status.mapName
+                                               : (s.status.cgameReady ? std::string(Icons::MAP) + "  " + MapLabel(s.status.mapName)
                                                                       : std::string("Load a demo or a map"));
       const float w = ImGui::CalcTextSize(right.c_str()).x + 20.0f;
       ImGui::SameLine(ImGui::GetWindowWidth() - w);
@@ -738,6 +739,7 @@ namespace IW4Iris::Editor
     }
 
     // ------------------------------------------------------------ step bar
+
 
     // The five steps of making a cinematic. Each one shows the panels for its
     // part of the work and says what to do next; the workspaces in View stay
@@ -786,8 +788,7 @@ namespace IW4Iris::Editor
       for (const auto p : panels)
         Shown(p) = true;
       ui.workspace = name;
-      for (const auto p : panels)
-        ImGui::SetWindowFocus(PanelName(p));
+      ui.focusNext = panels;  // after they are drawn: the last one of each column in front
     }
 
     void ApplyStep(Session& s, int step)
@@ -856,7 +857,7 @@ namespace IW4Iris::Editor
         {
           ImGui::TextColored(good, "%s %s", Icons::CHECK,
                              s.status.demoPlaying ? s.status.demoName.c_str()
-                                                  : ("Film set on " + s.status.mapName).c_str());
+                                                  : ("Film set on " + MapLabel(s.status.mapName)).c_str());
           next("Next: the scene");
         }
         break;
@@ -1734,8 +1735,14 @@ namespace IW4Iris::Editor
 
     // The map's name as players know it ("Scrapyard"), from the installed
     // maps' localised names; the raw name when it is not known.
-    std::string MapLabel(const std::string& raw)
+    std::string MapLabel(const std::string& rawName)
     {
+      // "maps/mp/mp_quarry.d3dbsp" (the loaded map) -> "mp_quarry".
+      std::string raw = rawName;
+      if (const auto slash = raw.find_last_of("/\\"); slash != std::string::npos)
+        raw = raw.substr(slash + 1);
+      if (raw.size() > 7 && raw.compare(raw.size() - 7, 7, ".d3dbsp") == 0)
+        raw.resize(raw.size() - 7);
       static std::map<std::string, std::string> labels;
       static double refreshed = -100.0;
       static bool listRequested = false;
@@ -3666,6 +3673,14 @@ namespace IW4Iris::Editor
       DrawHistory(s);
     DrawShortcuts();
     DrawHome(s);
+    // A step or workspace chose its panels: bring them to the front now that
+    // they have been drawn (the last one of each column wins its tab bar).
+    if (!ui.focusNext.empty())
+    {
+      for (const auto p : ui.focusNext)
+        ImGui::SetWindowFocus(PanelName(p));
+      ui.focusNext.clear();
+    }
     if (!ui.homeOpen || !s.settings.showHome)
       DrawGettingStarted(s);
     DrawFilePopups(s);
