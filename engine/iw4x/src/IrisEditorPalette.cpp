@@ -7,8 +7,10 @@
 // to move the playhead or the in / out point there.
 #include "Capture.hpp"
 #include "EditorInternal.hpp"
+#include "Experiments.hpp"
 #include "Runtime.hpp"
 
+#include <iris/experiments.hpp>
 #include <iris/search.hpp>
 #include <iris/timeline_view.hpp>
 
@@ -168,6 +170,24 @@ namespace IW4Iris::Editor
       add("Add a prop or an effect", "", "object model explosion smoke fx", [](Session&) { Shown(Panel::Assets) = true; });
       add("Film set: load a map for actors", "", "director map level scene", [](Session&) { Shown(Panel::Director) = true; });
       add("Shot presets", "", "orbit reveal push template", [](Session&) { Shown(Panel::Presets) = true; });
+      add("Experiments (engine research)", "", "diagnostics test research depth green screen hud dvars passes",
+          [](Session&) { ShowExperiments(); });
+      for (const auto& e : iris::ExperimentCatalogue())
+      {
+        if (e.kind == iris::ExperimentKind::Blocked)
+          continue;
+        std::string items;
+        for (const auto& i : e.planItems)
+          items += " " + i;
+        const std::string id = e.id;
+        add("Run experiment: " + e.title, "", "experiment research diagnostics " + e.id + items, [id](Session& x) {
+          ShowExperiments();
+          x.Post([id] {
+            std::string error;
+            Experiments::Start(GetSession(), id, &error);
+          });
+        })->enabled = !Experiments::IsRunning();
+      }
 
       // Project
       add("Save", "Ctrl+S", "project write", [](Session& x) { SaveProject(x); });

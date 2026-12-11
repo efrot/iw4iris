@@ -272,6 +272,43 @@ original look exactly. Record which dvars Diagnostics reports as missing.
 3. Click. **Expect** it placed there; drag it along X up a slope or stairs:
    its feet stay on the ground.
 
+### 14. Experiments (A0)
+
+Help → Experiments (engine research), or Ctrl+K "experiment". Save the
+project first. After each run, open its result (Results list) and send the
+folder `iw4iris\experiments\<time>-<id>` (or a support bundle).
+
+1. In the main menu: **Settings inventory**. **Expect** "N dvars listed"
+   with N in the hundreds, `dvars.json` and `dvarlist.txt` in its folder,
+   and the list of candidate names the game has. If it says the listing
+   printed nothing, send `dvarlist.txt` anyway.
+2. Play a demo, pause on a frame with near and far things, players and the
+   sky. Run **Depth**. **Expect** `00-as-it-is.png` equal to the screen
+   (without the editor), and either `depth.png` (near bright, far dark) with
+   "The FLOATZ image was read …" or a note saying why not. Then
+   `01-r-showfloatzdebug-1.png`.
+3. Same frame: **Clear colour and green background**. **Expect** four
+   pictures; note which ones show players on green. The game must return to
+   its normal look afterwards (compare with the screen).
+4. Same frame: **Draw switches**. **Expect** one picture per setting the
+   game has, "no such setting" for the others, and the normal look
+   afterwards. If the game crashes, note the last picture in the folder:
+   `result.json` names the step that was running.
+5. Demo in the recording player's own view (camera: Game first person),
+   HUD visible: **HUD parts**. **Expect** a picture per HUD setting.
+6. A frame with another player near the middle: **Hide one player**.
+   **Expect** the second picture without that player; note whether a name,
+   shadow or weapon stays. The player is visible again afterwards.
+7. In a film set: **Lights**, then **Render size** and, if ReShade is
+   installed, **ReShade** (once with its effects on, once off).
+8. Play a demo at a moment where grenades or rockets fly: **Projectiles
+   and entity types** (5 seconds, the demo plays). **Expect** the entity
+   types and, if any flew, "N projectile entities seen".
+9. Start any experiment and press **Cancel**. **Expect** "failed:
+   cancelled", the normal look, and the demo paused or playing as before.
+10. Help → Diagnostics → Overview → *Save a support bundle*. **Expect** an
+    `experiments` section with the latest result of each.
+
 ### Extended (later releases)
 
 * Rewind correctness: a frame reached by seeking backwards must equal the

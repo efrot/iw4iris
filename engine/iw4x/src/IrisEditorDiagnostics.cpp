@@ -11,16 +11,20 @@
 #include "DemoControl.hpp"
 #include "Director.hpp"
 #include "EditorInternal.hpp"
+#include "Experiments.hpp"
 #include "Graphics.hpp"
 #include "Log.hpp"
 #include "OfflineGuard.hpp"
 #include "Runtime.hpp"
 
 #include <iris/diagnostics.hpp>
+#include <iris/experiments.hpp>
 #include <iris/version.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
+#include <format>
 #include <fstream>
 #include <nlohmann/json.hpp>
 
@@ -349,6 +353,9 @@ namespace IW4Iris::Editor
                       {"graphics", p.scene.graphics.size()},
                       {"frameRate", p.timeline.frameRate.ToString()},
                       {"length", p.timeline.end - p.timeline.start}};
+      // The latest result of each experiment (pictures stay in their folders).
+      j["experiments"] = nlohmann::json::parse(iris::Redact(Experiments::LatestResults(s.baseDirectory).dump(), redaction),
+                                               nullptr, false);
       j["selfTest"] = nlohmann::json::array();
       for (const auto& [name, passed] : selfTest.results)
         j["selfTest"].push_back({{"step", name}, {"passed", passed}});
@@ -453,7 +460,176 @@ namespace IW4Iris::Editor
       std::string where;
       Notify(SaveBundle(s, report, &where) ? "Support bundle saved: " + where : "Could not write the support bundle");
     }
-    ImGui::SetItemTooltip("A JSON file with this report, the self-test results, project counts and the recent log.\n"
-                          "Your home folder and account name are removed; no game files or project files are included.");
+    ImGui::SetItemTooltip("A JSON file with this report, the self-test results, the experiments' latest results,\n"
+                          "project counts and the recent log. Your home folder and account name are removed;\n"
+                          "no game files, pictures or project files are included.");
+  }
+
+  void ShowExperiments()
+  {
+    Shown(Panel::Diagnostics) = true;
+    Ui().selectExperiments = true;
+  }
+
+  namespace
+  {
+    struct ExperimentsView
+    {
+      std::vector<Experiments::PastRun> runs;
+      double readAt = -100.0;
+      std::string lastFolder;
+      bool lastRunning = false;
+    };
+    ExperimentsView experimentsView;
+
+    void OpenFolder(const std::filesystem::path& folder)
+    {
+      std::error_code ec;
+      std::filesystem::create_directories(folder, ec);
+      ShellExecuteW(nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
+
+    std::string JoinPlan(const std::vector<std::string>& items)
+    {
+      std::string text;
+      for (const auto& i : items)
+        text += (text.empty() ? "" : ", ") + i;
+      return text;
+    }
+  }
+
+  void DrawExperiments(Session& s)
+  {
+    auto& view = experimentsView;
+    const auto status = Experiments::GetStatus();
+    if (ImGui::GetTime() - view.readAt > 5.0 || status.lastFolder != view.lastFolder || status.running != view.lastRunning)
+    {
+      view.runs = Experiments::PastRuns(s.baseDirectory);
+      view.readAt = ImGui::GetTime();
+      view.lastFolder = status.lastFolder;
+      view.lastRunning = status.running;
+    }
+    const auto experimentsDir = s.baseDirectory / "experiments";
+
+    ImGui::TextWrapped("Short runs that answer engine questions for planned features: render passes, depth, green "
+                       "screen, HUD parts, lights, projectiles. Each one changes the game's settings only while it runs "
+                       "and puts them back afterwards; your project is not changed. Pictures and results go to "
+                       "iw4iris\\experiments\\.");
+    ImGui::TextColored(Color(State::Limited), "%s Save your project first: some of these settings are rarely used and "
+                       "could crash the game.", Icons::WARNING);
+    if (ImGui::Button("Open the experiments folder"))
+      OpenFolder(experimentsDir);
+    ImGui::SameLine();
+    ImGui::TextDisabled("send its folders, or a support bundle (Overview tab)");
+
+    if (status.running)
+    {
+      ImGui::SeparatorText("Running");
+      ImGui::TextColored(CurrentPalette().accent, "%s: %s", status.title.c_str(), status.step.c_str());
+      const float fraction = status.stepCount > 0 ? static_cast<float>(status.stepIndex) / static_cast<float>(status.stepCount) : 0.0f;
+      ImGui::ProgressBar(fraction, ImVec2(-1.0f, 0.0f), std::format("{} of {}", status.stepIndex, status.stepCount).c_str());
+      ImGui::TextDisabled("Keep the camera still; the game may stutter while pictures are read.");
+      if (ImGui::Button("Cancel the experiment"))
+        s.Post([] { Experiments::Cancel(); });
+    }
+    else if (!status.lastOutcome.empty())
+    {
+      const bool ok = status.lastOutcome == "finished";
+      ImGui::TextColored(ok ? Color(State::Ready) : Color(State::Failed), "%s Last run: %s", ok ? Icons::CHECK : Icons::TIMES,
+                         status.lastOutcome.c_str());
+    }
+
+    const bool demo = s.status.demoPlaying && s.status.cgameReady;
+    const bool scene = s.status.cgameReady && (s.status.demoPlaying || Director::InFilmSet());
+    ImGui::SeparatorText("Experiments");
+    if (ImGui::BeginTable("##experiments", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+    {
+      ImGui::TableSetupColumn("Experiment", ImGuiTableColumnFlags_WidthStretch, 1.6f);
+      ImGui::TableSetupColumn("For", ImGuiTableColumnFlags_WidthStretch, 0.7f);
+      ImGui::TableSetupColumn("Last run", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+      ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 70.0f);
+      ImGui::TableHeadersRow();
+      for (const auto& e : iris::ExperimentCatalogue())
+      {
+        ImGui::PushID(e.id.c_str());
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(e.title.c_str());
+        if (ImGui::IsItemHovered())
+          ImGui::SetTooltip("%s\n\nNeeds: %s", e.question.c_str(), e.needs.c_str());
+        ImGui::TableNextColumn();
+        ImGui::TextDisabled("%s", JoinPlan(e.planItems).c_str());
+        ImGui::TableNextColumn();
+        const auto last = std::find_if(view.runs.begin(), view.runs.end(), [&](const Experiments::PastRun& r) { return r.id == e.id; });
+        if (last == view.runs.end())
+          ImGui::TextDisabled("never");
+        else
+          ImGui::TextColored(last->completed ? Color(State::Ready) : Color(State::Failed), "%s %s", last->completed ? Icons::CHECK : Icons::TIMES,
+                             last->startedAt.substr(0, std::min<std::size_t>(16, last->startedAt.size())).c_str());
+        ImGui::TableNextColumn();
+        if (e.kind == iris::ExperimentKind::Blocked)
+        {
+          ImGui::TextDisabled("Blocked");
+          ImGui::SetItemTooltip("%s", e.blockedReason.c_str());
+        }
+        else
+        {
+          std::string why;
+          if (status.running)
+            why = "Another experiment is running.";
+          else if (e.kind != iris::ExperimentKind::DvarInventory && !scene)
+            why = "Play a demo or open a film set first. " + e.needs;
+          else if (e.needsPlayback && !demo)
+            why = "Needs a demo playing. " + e.needs;
+          else if (s.status.seeking)
+            why = "Wait for the seek to finish.";
+          ImGui::BeginDisabled(!why.empty());
+          if (ImGui::SmallButton(std::format("{} Run", Icons::PLAY).c_str()))
+          {
+            const std::string id = e.id;
+            s.Post([id] {
+              std::string error;
+              Experiments::Start(GetSession(), id, &error);
+            });
+          }
+          ImGui::EndDisabled();
+          if (!why.empty())
+            ImGui::SetItemTooltip("%s", why.c_str());
+        }
+        ImGui::PopID();
+      }
+      ImGui::EndTable();
+    }
+
+    ImGui::SeparatorText("Results");
+    if (view.runs.empty())
+      ImGui::TextDisabled("No experiment has run yet.");
+    int shown = 0;
+    for (const auto& r : view.runs)
+    {
+      if (++shown > 20)
+        break;
+      ImGui::PushID(r.folder.c_str());
+      const bool open = ImGui::TreeNode("##run", "%s %s  %s", r.completed ? Icons::CHECK : Icons::TIMES, r.startedAt.c_str(), r.title.c_str());
+      if (open)
+      {
+        if (!r.error.empty())
+          ImGui::TextColored(Color(State::Failed), "%s", r.error.c_str());
+        for (const auto& f : r.findings)
+          ImGui::BulletText("%s", f.c_str());
+        if (ImGui::SmallButton(std::format("{} Copy the findings", Icons::COPY).c_str()))
+        {
+          std::string text = r.title + " (" + r.startedAt + ")\n";
+          for (const auto& f : r.findings)
+            text += "- " + f + "\n";
+          ImGui::SetClipboardText(text.c_str());
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton(std::format("{} Open its folder", Icons::FOLDER_OPEN).c_str()))
+          OpenFolder(experimentsDir / r.folder);
+        ImGui::TreePop();
+      }
+      ImGui::PopID();
+    }
   }
 }

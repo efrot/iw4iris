@@ -411,6 +411,8 @@ namespace IW4Iris::Editor
         ImGui::MenuItem("Getting started", nullptr, &Shown(Panel::GettingStarted));
         ImGui::MenuItem("Keyboard shortcuts", "?", &Shown(Panel::Shortcuts));
         ImGui::MenuItem("Diagnostics and self-test", nullptr, &Shown(Panel::Diagnostics));
+        if (ImGui::MenuItem("Experiments (engine research)"))
+          ShowExperiments();
         ImGui::Separator();
         ImGui::TextDisabled("%s", iris::kVersionString.data());
         ImGui::TextDisabled("IW4x %s", IW4IRIS_IW4X_REVISION);
@@ -2684,6 +2686,8 @@ namespace IW4Iris::Editor
       ImGui::End();
     }
 
+    void DrawDiagnosticsTechnical(Session& s);
+
     void DrawDiagnostics(Session& s)
     {
       if (!BeginPanel(Panel::Diagnostics))
@@ -2691,13 +2695,31 @@ namespace IW4Iris::Editor
         ImGui::End();
         return;
       }
-      DrawDiagnosticsOverview(s);
-      ImGui::Spacing();
-      if (!ImGui::CollapsingHeader("Technical details"))
+      if (ImGui::BeginTabBar("##diagnosticsTabs"))
       {
-        ImGui::End();
-        return;
+        if (ImGui::BeginTabItem("Overview"))
+        {
+          DrawDiagnosticsOverview(s);
+          ImGui::Spacing();
+          DrawDiagnosticsTechnical(s);
+          ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Experiments", nullptr,
+                                ui.selectExperiments ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None))
+        {
+          DrawExperiments(s);
+          ImGui::EndTabItem();
+        }
+        ui.selectExperiments = false;
+        ImGui::EndTabBar();
       }
+      ImGui::End();
+    }
+
+    void DrawDiagnosticsTechnical(Session& s)
+    {
+      if (!ImGui::CollapsingHeader("Technical details"))
+        return;
       const auto g = OfflineGuard::GetStatus();
       ImGui::SeparatorText("Build");
       ImGui::Text("%s", iris::kVersionString.data());
@@ -2748,7 +2770,6 @@ namespace IW4Iris::Editor
           ImGui::SetScrollHereY(1.0f);
       }
       ImGui::EndChild();
-      ImGui::End();
     }
 
     void DrawHistory(Session& s)

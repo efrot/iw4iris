@@ -111,6 +111,7 @@ namespace IW4Iris::Editor
     // Panels to bring to the front once they have been drawn this frame
     // (focusing a panel that is not drawn yet does not pick its tab).
     std::vector<Panel> focusNext;
+    bool selectExperiments = false;  // Diagnostics opens on its Experiments tab
     bool layoutBuilt = false;
     bool resetLayout = false;
     ImGuiID dockspace = 0;
@@ -281,6 +282,9 @@ namespace IW4Iris::Editor
   void OpenCommandPalette();
   // Diagnostics (IrisEditorDiagnostics.cpp): capability states, self-test, support bundle
   void DrawDiagnosticsOverview(Session& s);
+  // Experiments (A0): the catalogue, the running one, past results.
+  void DrawExperiments(Session& s);
+  void ShowExperiments();  // opens Diagnostics on the Experiments tab
   // Demo players (IrisEditorPlayers.cpp)
   void DrawPlayers(Session& s);
   void DrawPlayerTags(Session& s);          // viewport: names over players, click to select

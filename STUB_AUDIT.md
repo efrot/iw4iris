@@ -11,6 +11,7 @@ disabled controls. Third-party code is not included.
 |---|---|---|---|
 | `core/src/recording.cpp:158-162` | Recording at a size other than the game's resolution | Validation error before recording: "Custom render sizes are not available yet: set the game resolution (r_mode) …" | No: refused with the way around it |
 | `core/src/recording.cpp:186-192`, `engine/iw4x/src/IrisEditor.cpp:1826-1840` | Render passes other than Beauty (world only, players only, no weapons, weapons only, greenscreen, depth, normals, object ID) | Shown disabled with the tooltip "Not implemented for IW4x yet (needs renderer research)"; validation refuses them | No: disabled and labelled |
+| `core/src/experiments.cpp` (catalogue entry `bones`), `engine/iw4x/src/IrisEditorDiagnostics.cpp` | "Bone positions in demos" experiment | Listed with "Blocked" instead of a Run button; the tooltip names the two bindings IW4x declares but does not use and that it is Roman's decision | No: labelled Blocked with the reason |
 | `launcher/src/TextureStudio.cpp` | Cube maps and wavelet-compressed textures cannot be replaced | Replace buttons disabled, with "Cube maps and wavelet-compressed textures cannot be replaced yet." | No |
 | `core/src/iwi.cpp` | Wavelet formats 6–9 and format 23 are not decoded (36 of 19,433 images) | Preview says "<format> textures cannot be shown yet" | No |
 

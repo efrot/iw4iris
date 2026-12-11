@@ -12,16 +12,16 @@ What is tested, by what, and where it runs. In-game procedures are in
 | Development machine | `build\cmake-win32\Release\iw4iris_tests.exe`, plus the real-data tests below; in-game checks | before each push |
 | Real-data tests (opt-in) | read the local game installation; **never run in public CI** (no game files there, and none may be uploaded) | development machine |
 
-## Automated suites (`iw4iris_tests`, 211 cases)
+## Automated suites (`iw4iris_tests`, 227 cases)
 
 | Area | Files | Cases |
 |---|---|---|
 | Maths, curves, cameras, rigs | `test_math`, `test_curve`, `test_camera`, `test_rig` | 41 |
 | Timeline, timeline view, history | `test_timeline`, `test_timeline_view`, `test_history` | 17 |
 | Projects, presets, shipped samples, sources | `test_project`, `test_presets`, `test_samples`, `test_sources` | 14 |
-| Demos, players, moments, angle sync | `test_demo`, `test_players`, `test_moments`, `test_sync` | 36 |
+| Demos (incl. the map from the gamestate), players, moments, angle sync | `test_demo`, `test_players`, `test_moments`, `test_sync` | 37 |
 | Audio, BeatSync | `test_audio`, `test_beatsync` | 15 |
-| Recording, preflight, exporters | `test_recording`, `test_preflight`, `test_exporters` | 12 |
+| Recording (incl. the built-in MP4: NV12, bitrate), preflight, exporters | `test_recording`, `test_preflight`, `test_exporters` | 15 |
 | Director, Director sync | `test_director`, `test_director_sync` | 28 |
 | Motion-graphics geometry | `test_geometry` | 18 |
 | Diagnostics, search | `test_diagnostics`, `test_search` | 4 |
@@ -29,6 +29,7 @@ What is tested, by what, and where it runs. In-game procedures are in
 | **PC images (IWI) and pictures** | `test_iwi` | 7 |
 | **Texture Studio rules** | `test_textures` | 6 |
 | **Texture index (archives, search order)** | `test_texture_index` | 2 |
+| **Experiments (A0): catalogue, picture comparison, depth, dvar listing, findings, result file** | `test_experiments` | 8 |
 
 Python: `tests/python/test_blender_addon.py`, `tests/python/test_gsc.py`.
 
@@ -52,4 +53,5 @@ relies on for every decodable one.
 | Start-up, offline guard, editor | `docs/TESTING.md` §1–§3 | runtime-verified (0.5.x–0.6.x) |
 | Film sets, Director, templates | `docs/TESTING.md` §8 | runtime-verified for start, templates, showcase actors (`docs/BACKLOG.md` F-48 – F-56) |
 | Auto-update | release 0.6.0 → 0.6.1 | end-to-end verified |
+| **Experiments (A0)** | `docs/TESTING.md` §14 | not run yet |
 | **Texture Studio** | `docs/TESTING.md` §10 | steps 1–5 runtime-verified 2026-12-02 (replaced skin seen in a film set); restore, discard, re-apply pending |

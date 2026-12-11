@@ -223,7 +223,11 @@ which you can turn off (section 16).
    action by name; **?** lists the keyboard shortcuts.
 3. **Help → Diagnostics** (or Ctrl+K "diagnostics") shows what works in
    your game (Ready / Checking / Limited / Not available / Failed, with
-   what to do), runs a guided self-test and saves a support bundle.
+   what to do), runs a guided self-test and saves a support bundle. Its
+   **Experiments** tab (Help → Experiments) runs short engine tests for
+   features in development (depth, green screen, HUD parts, lights …):
+   each one puts every setting back and writes pictures and results to
+   `iw4iris\experiments\`, to send to the developer.
 
 To check that everything works, open the game console with **~** and type
 `iw4iris_status`; it answers with the recorder's state. The log file

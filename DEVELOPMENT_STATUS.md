@@ -18,10 +18,12 @@ editor UX found while testing in the game). Audit findings and their verificatio
   `claude/ultimate-cinematic`, unreleased):** the plan with one ID per
   item (A0 … B6.3) and its phases is
   [docs/CINEMATIC_PLAN.md](docs/CINEMATIC_PLAN.md); the FartTool
-  comparison has a "Plan item" column. Baseline on this machine: MSVC
+  comparison has a "Plan item" column. **Phase 1 (A0, Experiments) is
+  Windows-built** (Help → Experiments; docs/TESTING.md §14; the client
+  with it is installed in the cinematic copy, 2026-12-11 12:15). Baseline on this machine: MSVC
   build of the client DLL, launcher and tests green; 219 C++ test cases
   (65,597 checks), 7 Blender add-on tests, 8 GSC tests and the After
-  Effects export tests pass. GCC / MinGW are not installed here: the
+  Effects export tests pass (227 / 68,570 with the experiments). GCC / MinGW are not installed here: the
   `-Werror` GCC build runs in the Linux CI job only. Done on this branch
   and **waiting for Roman's in-game check** (docs/TESTING.md §5.5–5.9,
   §7a): colour from a demo's first frame (patch 0003), demo switching
@@ -187,7 +189,11 @@ section 7). Each one blocks only its own item.
    releases, or only a "use your own HDRI" field?
 5. **Releasing this branch.** Not before the in-game checks listed in the
    hand-off pass. No version bump, tag or release is made from here.
-6. **New engine addresses.** None requested so far. Any item that turns
+6. **Bones in demos.** IW4x declares `Com_GetClientDObj` and
+   `DObjGetBoneIndex` but uses neither (parameters unnamed). Allow them
+   (with an in-game signature check), or keep bone cameras and attached
+   trackers to film sets? (docs/CINEMATIC_PLAN.md, research notes.)
+7. **New engine addresses.** None requested so far. Any item that turns
    out to need one stays Blocked with its research note in
    docs/CINEMATIC_PLAN.md and is listed here.
 

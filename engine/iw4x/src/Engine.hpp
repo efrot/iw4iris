@@ -9,6 +9,7 @@
 #pragma once
 
 #include <iris/camera.hpp>
+#include <iris/experiments.hpp>
 #include <iris/math.hpp>
 
 #include <iris/moments.hpp>
@@ -17,6 +18,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+struct IDirect3DBaseTexture9;
 
 namespace IW4Iris::Engine
 {
@@ -111,4 +114,57 @@ namespace IW4Iris::Engine
 
   void Execute(const std::string& command);  // through the game's command buffer
   std::string BasePath();                    // fs_basepath
+
+  // ---------------------------------------------------------------- experiments (A0)
+
+  // Everything the game knows about a dvar: type, current / reset / latched
+  // value as text that sets it back exactly, domain, flags, description.
+  iris::DvarDescription DescribeDvar(const char* name);
+  // Sets a dvar from text, typed by the dvar ("1", "0.5", "0 1 0 1", an
+  // enum name or index), remembered like the overrides above. False (and
+  // the reason) when the dvar is missing or the text does not fit it.
+  bool OverrideFromText(const char* name, const std::string& text, std::string* error = nullptr);
+  bool IsOverridden(const char* name);
+  // Runs a console command at once and returns what it printed (IW4x's own
+  // way, RCon.cpp: Logger::PipeOutput around Command::Execute). Main thread.
+  std::string ExecuteCaptured(const std::string& command);
+
+  // One of the renderer's code images (TEXTURE_SRC_CODE_*), as IW4x's
+  // r_listSamplers lists them. Render thread.
+  struct CodeImage
+  {
+    std::string name;
+    int width = 0;
+    int height = 0;
+    IDirect3DBaseTexture9* texture = nullptr;
+  };
+  constexpr int kCodeImageFloatZ = 15;  // TEXTURE_SRC_CODE_FLOATZ
+  std::optional<CodeImage> RendererCodeImage(int index);
+
+  // The loaded map's primary lights (as IW4x's r_drawLights reads them).
+  struct PrimaryLight
+  {
+    int index = 0;
+    int type = 0;
+    bool shadows = false;
+    iris::Vec3 origin, direction, colour;
+    double radius = 0.0;
+    double cosHalfFovOuter = 0.0, cosHalfFovInner = 0.0;
+    std::string definition;
+  };
+  std::vector<PrimaryLight> PrimaryLights();
+
+  // The current snapshot's entities: number, type, flags, position.
+  struct SnapshotEntity
+  {
+    int number = 0;
+    int type = 0;
+    int flags = 0;
+    iris::Vec3 origin;
+  };
+  std::vector<SnapshotEntity> SnapshotEntities();
+  // Sets or clears EF_NODRAW on an entity of the current snapshot (its
+  // cgame entity's previous and next state). Returns false when the entity
+  // is not in the snapshot.
+  bool SetEntityHidden(int entityNum, bool hidden);
 }

@@ -36,6 +36,15 @@
   pointing at a wall puts them on the floor in front of it, at the sky on
   the ground ahead. **P** places the selected one again. Dragging along X / Y
   keeps their feet on the ground.
+* **Experiments** (Help → Experiments, or Ctrl+K "experiment"): short runs
+  in the cinematic copy that answer the engine questions planned features
+  depend on: which settings the game has, whether the renderer's depth can
+  be read, whether the frame can be cleared to green with the world
+  skipped, which settings switch parts of the picture or the HUD off,
+  whether one player can be hidden, the map's lights, which projectiles a
+  demo carries, the render size and ReShade. Each run puts every setting
+  back, and writes pictures and a `result.json` into
+  `iw4iris\experiments\`; the support bundle includes the latest results.
 * **MP4 without FFmpeg**: H.264 recordings are written by Windows' own
   H.264 encoder (Media Foundation, the software encoder, so the same file
   on every PC) when *Encode with FFmpeg* is not ticked. *Quality (CRF)*

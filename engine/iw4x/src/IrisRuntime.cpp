@@ -3,6 +3,7 @@
 #include "Runtime.hpp"
 #include "Audio.hpp"
 #include "Capture.hpp"
+#include "Experiments.hpp"
 #include "Director.hpp"
 #include "Graphics.hpp"
 #include "Clock.hpp"
@@ -459,6 +460,7 @@ namespace IW4Iris::Runtime
     Audio::Shutdown();
     if (Capture::IsActive())
       Capture::Cancel();
+    Experiments::Cancel();
     Engine::RestoreAll();
     auto& s = GetSession();
     std::lock_guard _(s.mutex);
@@ -517,6 +519,7 @@ namespace IW4Iris::Runtime
       editorVisible = false;
       if (Capture::IsActive())
         Capture::Cancel();
+      Experiments::Cancel();
       Engine::RestoreAll();
       return;
     }
@@ -580,6 +583,7 @@ namespace IW4Iris::Runtime
 
     Director::MainFrame(s);
     Graphics::MainFrame(s);
+    Experiments::MainFrame(s);
 
     auto& project = s.project;
     if (s.analysis.active && !st.demoPlaying && !DemoControl::IsSeeking())
@@ -657,7 +661,8 @@ namespace IW4Iris::Runtime
     const bool modCamera = mouseCaptured || (s.freeView && editorVisible && !Capture::IsActive()) ||
                            (camera && camera->mode != iris::CameraMode::FirstPerson &&
                                              camera->mode != iris::CameraMode::ThirdPerson);
-    if (st.cgameReady)
+    // An experiment owns the dvars it changes until it has put them back.
+    if (st.cgameReady && !Experiments::IsRunning())
     {
       ApplyCameraDvars(modCamera, camera, project.visuals);
       const auto applied = LastAppliedCamera();
@@ -689,6 +694,7 @@ namespace IW4Iris::Runtime
       return;
     Graphics::Draw(device);         // world-space graphics are part of the frame
     Capture::BackendFrame(device);  // before the editor: recordings stay clean
+    Experiments::BackendFrame(device);  // the same point: experiment pictures are what a recording would get
     if (!editorVisible)
       return;
 

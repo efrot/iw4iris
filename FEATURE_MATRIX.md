@@ -90,6 +90,7 @@ the game yet, whatever its state.
 | Free view (navigation camera) separate from the shot; camera from view; move camera to view | Windows-built | flying never changes the project's cameras |
 | Command palette (Ctrl+K) | Windows-built | fuzzy matching unit-tested |
 | Start screen | Windows-built | |
+| Experiments (Help → Experiments, A0): settings inventory, depth (FLOATZ read-back), clear colour / green background, draw switches, HUD parts, hide one player, lights, projectiles, render size, ReShade; pictures from the recording's read-back point, every dvar put back, results in `iw4iris/experiments/` and the support bundle; bone positions shown as Blocked | Windows-built | catalogue, picture comparison, depth statistics, half floats, dvar listing parser, findings and result file unit-tested (`test_experiments`); never run in the game yet (docs/TESTING.md §14) |
 | Diagnostics: capability states, guided self-test, redacted support bundle | Windows-built | model and redaction unit-tested |
 | Graph editor: values, Bézier handles, tangent modes | Implemented | |
 | Track lock / hide | Implemented | stored per track |

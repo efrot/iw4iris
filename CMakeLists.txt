@@ -80,6 +80,7 @@ add_library(iw4iris_core STATIC
   core/src/shots.cpp
   core/src/templates.cpp
   core/src/director_sync.cpp
+  core/src/experiments.cpp
 )
 target_include_directories(iw4iris_core PUBLIC core/include)
 target_include_directories(iw4iris_core SYSTEM PUBLIC "${IW4IRIS_JSON_INCLUDE}")
@@ -126,6 +127,7 @@ if(IW4IRIS_BUILD_TESTS)
     tests/test_director_sync.cpp
     tests/test_sources.cpp
     tests/test_samples.cpp
+    tests/test_experiments.cpp
     launcher/src/InstallPlan.cpp
     launcher/src/UpdatePlan.cpp
     launcher/src/TextureIndex.cpp

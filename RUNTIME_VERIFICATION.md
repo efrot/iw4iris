@@ -33,3 +33,13 @@ The evidence for these runs is in `docs/BACKLOG.md` (Evidence column) and
 | 2026-12-02 | Console `path` in the cinematic copy | search order `userraw`, `main\iw4x\x86\*.iwd` (later names first), `main\iw4x\x86`, `main\*.iwd`, `main`, ..., `localized_*` last. The index did not know `main\iw4x\x86` yet and put localized archives first; both fixed (18,929 textures, 129 ms) |
 | 2026-12-02 | Second film set (Quarry, Sniper showcase) right after a restart of the cinematic copy | **failed**: "Could not find label 'main' in script 'maps/mp/gametypes/dm'", 51 menus not loaded: reads from `main\iw4x\x86\iw4x_00.iwd` failed after the server start. The same set on Afghan worked minutes before; the user's Highrise set on 2026-12-05 worked; IW4x's own updater rewrites that archive (last on 2026-12-04). Not reproduced yet (docs/BACKLOG.md F-58) |
 | pending | Restore original, Discard, Export PNG, Edit in my picture editor, re-apply after a repair, Quarry again | needs the PC |
+
+## Ultimate cinematic track (branch `claude/ultimate-cinematic`)
+
+| Date | What | Result |
+|---|---|---|
+| 2026-12-10 | Black-and-white demos after another session (patch 0003), Favela demo with the build of that day | colour from the first frame (seen on screen) |
+| 2026-12-10 | Intervention skin after removing the Texture Studio test replacement from the environment | default (desert) skin in the Favela demo (seen on screen) |
+| pending | Demo switching across maps, no handle per backward seek, timeline refit (docs/TESTING.md §5.5–5.9) | built and installed in the environment; not checked in the game |
+| pending | MP4 without FFmpeg (§7a) | Windows-built; not recorded in the game |
+| pending | Experiments A0 (§14) | Windows-built; not run in the game |

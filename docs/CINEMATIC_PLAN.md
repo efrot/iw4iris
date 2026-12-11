@@ -26,7 +26,7 @@ project format.
 | Phase | Content | State |
 |---|---|---|
 | 0 — Baseline and plan | baseline tests; this file; "Cinematic track" in MASTER_PLAN.md; "Plan item" column in the FartTool comparison | Done (2026-12-11) |
-| 1 — Experiments | A0, with TESTING.md steps | In progress |
+| 1 — Experiments | A0, with TESTING.md steps (§14) | Windows-built; waiting for Roman's runs |
 | 2 — Editor and workflow | A1.4, A2.2–A2.4, A3.2, A4.3, A4.4, A6.1, A7.1 presets, B2.1, B2.2, B2.6, B3.1–B3.5, B5, B6.1, recipes, first-run tour | Planned |
 | 3 — Post-processing pass | A6.2, A4.6, A6.3 overlays, B2.4, B2.5, B2.7 | Planned |
 | 4 — Tracking and exports | B1, A7.5–A7.7, A5.2 snapping | Planned |
@@ -56,7 +56,7 @@ project format.
 
 | ID | Approach | Research / dependencies | State |
 |---|---|---|---|
-| A0 | Help → Diagnostics → Experiments. One button per experiment; each changes only the cinematic copy's live state (dvars through `Engine::Override*`, restored with `Engine::Restore`), captures its evidence (back-buffer frames as PNG through the capture's own read-back, dvar existence / domains / values, timings, log lines) into `iw4iris/experiments/<date>-<name>/`, writes `result.json`, and the support bundle includes the folder. Experiments: depth (`r_floatz`), clear colour (`r_clear`, `r_clearColor`, `r_skipPvs`), draw switches (existence and live effect of candidate dvars), hiding one player, HUD part dvars, bone / tag functions IW4x declares, render size (window / mode dvars), ReShade order, lights, projectiles in snapshots | needs Roman to run them; results go to docs/BACKLOG.md | Planned |
+| A0 | Help → Diagnostics → Experiments. One button per experiment; each changes only the cinematic copy's live state (dvars through `Engine::Override*`, restored with `Engine::Restore`), captures its evidence (back-buffer frames as PNG through the capture's own read-back, dvar existence / domains / values, timings, log lines) into `iw4iris/experiments/<time>-<id>/`, writes `result.json` (after every step, so a crash shows how far it got), and the support bundle includes the latest results (not the pictures). Built (2026-12-11): settings inventory (the game's own `dvarlist`, captured the way IW4x's RCon does, every dvar described), depth (the renderer's FLOATZ code image, read back at present time, as `depth.png` and raw `depth.f32`), clear colour / green background, draw switches, HUD parts (candidate names; the game says which exist), hide one player (EF_NODRAW on the cgame entity), lights (the map's primary lights, as IW4x's `r_drawLights` reads them), projectiles (snapshot entity types and missile paths over 5 s of playback), render size, ReShade (files, loaded modules, a picture to compare). Bone positions: **Blocked** (see below). Core logic in `iris/experiments` (unit-tested); runner `IrisExperiments.cpp`; UI Help → Experiments and Ctrl+K | needs Roman to run them (docs/TESTING.md §14); results go to docs/BACKLOG.md and decide A7.3, A6.3, A4.7, A6.4, A3.3, A5.4, A4.2 c | Windows-built |
 
 ### A1. Setting up
 
@@ -189,8 +189,28 @@ project format.
   pictures, so an experiment's picture is exactly what a recording would
   contain.
 
+## Research notes
+
+* **Bones in demos (A4.2 b, A4.2 d, B1.2 attached trackers).** IW4x
+  declares `Com_GetClientDObj` and `DObjGetBoneIndex` (Game/Functions)
+  but uses neither, and `DObjGetBoneIndex`'s parameters are unnamed
+  (`int a1, int a2, unsigned char* a3`). The rule is "bindings IW4x itself
+  declares **and uses**", so demo bones stay Blocked. Film sets do not need
+  them: the Director Mod reports tags (`IW4IrisReportTag`). Decision for
+  Roman: allow these two declared-but-unused bindings (with an in-game
+  check of their signatures), or keep bones to film sets.
+* **Depth (A7.3, A4.7, A6.4).** The renderer's code images include
+  `TEXTURE_SRC_CODE_FLOATZ`; IW4x's `r_listSamplers` reads that table
+  from the source state IW4Iris already uses. Whether the image still holds
+  the finished frame's depth at present time, in which format, is what the
+  depth experiment answers.
+* **Hiding a player (A3.3).** `EF_NODRAW` is declared by IW4x and set on
+  the cgame entity's previous and next state; whether the cgame skips such
+  an entity (and its name, shadow, weapon) is what the experiment answers.
+
 ## Decisions needed (Roman)
 
 See DEVELOPMENT_STATUS.md, "Decisions needed". From this plan: A1.2
 (64-bit IW4x), A1.3 (IW4M), A1.5 (ReShade download), A6.4 (bundling CC0
-skies), and any item that turns out to need a new engine address.
+skies), the two declared-but-unused bone bindings (research notes above),
+and any item that turns out to need a new engine address.
