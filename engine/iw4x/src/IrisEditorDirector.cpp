@@ -2515,29 +2515,26 @@ namespace IW4Iris::Editor
   {
     if (!ObjectExists(s, s.selectedObject))
       return false;
-    auto& io = ImGui::GetIO();
-    auto pressed = [](ImGuiKey key) { return ImGui::IsKeyPressed(key, false); };
+    auto on = [&](std::string_view action) { return ActionPressed(s, action); };
     const std::string id = s.selectedObject;
-    if (io.KeyCtrl && pressed(ImGuiKey_D))
+    if (on("object.duplicate"))
     {
       DuplicateObject(s, id);
       return true;
     }
-    if (io.KeyCtrl)
-      return false;
-    if (pressed(ImGuiKey_P) && Director::Ready())
+    if (on("object.place") && Director::Ready())
       Ui().placing = !Ui().placing;
-    else if (pressed(ImGuiKey_G))
+    else if (on("object.move"))
       s.gizmoMode = 0;
-    else if (pressed(ImGuiKey_R))
+    else if (on("object.rotate"))
       s.gizmoMode = 1;
-    else if (pressed(ImGuiKey_S))
+    else if (on("object.scale"))
       s.gizmoMode = 2;
-    else if (pressed(ImGuiKey_Delete) && s.selectedKeys.empty())
+    else if (on("object.delete") && s.selectedKeys.empty())
       DeleteObject(s, id);
-    else if (pressed(ImGuiKey_Escape))
+    else if (on("object.deselect"))
       s.selectedObject.clear();
-    else if (pressed(ImGuiKey_F))
+    else if (on("object.focus"))
     {
       // Focus: put the free camera in front of the object, looking at it.
       if (const auto box = ObjectBox(s, id))

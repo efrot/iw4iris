@@ -414,7 +414,7 @@ namespace IW4Iris::Editor
           ui.homeAsked = true;
         }
         ImGui::MenuItem("Getting started", nullptr, &Shown(Panel::GettingStarted));
-        ImGui::MenuItem("Keyboard shortcuts", "?", &Shown(Panel::Shortcuts));
+        ImGui::MenuItem("Keyboard shortcuts", ShortcutText(s, "view.shortcuts").c_str(), &Shown(Panel::Shortcuts));
         ImGui::MenuItem("Diagnostics and self-test", nullptr, &Shown(Panel::Diagnostics));
         if (ImGui::MenuItem("Experiments (engine research)"))
           ShowExperiments();
@@ -2820,6 +2820,14 @@ namespace IW4Iris::Editor
       }
       if (ImGui::Checkbox("Snap keys to frames", &t.snapToFrames))
         s.Commit("Snapping");
+      if (ui.openControls)
+      {
+        ImGui::SetNextItemOpen(true);
+        ImGui::SetScrollHereY(0.0f);
+        ui.openControls = false;
+      }
+      if (ImGui::CollapsingHeader("Controls (keyboard shortcuts)"))
+        DrawControlsSettings(s);
       if (c)
         SaveSettings(s);
       ImGui::End();
@@ -2924,7 +2932,7 @@ namespace IW4Iris::Editor
       ImGui::End();
     }
 
-    void DrawShortcuts()
+    void DrawShortcuts(Session& s)
     {
       if (!Shown(Panel::Shortcuts))
         return;
@@ -2934,38 +2942,7 @@ namespace IW4Iris::Editor
         ImGui::End();
         return;
       }
-      static const char* rows[][2] = {
-        {"F1", "Show / hide the editor"}, {"Space", "Play / pause"}, {"Left / Right", "Previous / next frame (Shift: 1 s)"},
-        {"Home / End", "Go to the in / out point (Shift: timeline start / end)"},
-        {"Up / Down", "Previous / next edit point (key, marker, cut, clip, in/out)"},
-        {"I / O", "Set the in / out point at the playhead (B / N also work)"},
-        {"+ / -", "Zoom the timeline in / out"}, {"\\", "Show the whole timeline"},
-        {"Timeline: click / drag", "Move the playhead (ruler or empty rows)"},
-        {"Timeline: wheel", "Zoom (Shift: scroll sideways, Ctrl or over names: scroll rows)"},
-        {"Timeline: middle drag", "Scroll the timeline"},
-        {"Alt while dragging", "Ignore the magnet (move freely)"},
-        {"K", "Add a camera key from the view (also while flying)"},
-        {"U", "Update the selected key from the view"}, {"Del", "Delete the selected keys"}, {"Ctrl+C / Ctrl+V", "Copy / paste keys"},
-        {"Ctrl+K", "Command palette: type what you want to do"}, {"Ctrl+Z / Ctrl+Y", "Undo / redo"}, {"Ctrl+S", "Save"}, {"Ctrl+O", "Open"}, {"Ctrl+N", "New project"},
-        {"M", "Add a marker"}, {"C", "Next camera"}, {"1 - 9", "Make camera 1 - 9 active"},
-        {"V", "Free view / shot camera (flying never changes the shot)"},
-        {"[ / ]", "Previous / next player (demos)"},
-        {"F", "Toggle flying the free camera (Esc also stops)"}, {"Right mouse", "Hold to fly the free camera"},
-        {"W A S D", "Move (Space up, Ctrl down)"}, {"Q / E", "Roll"}, {"Shift / Alt", "Faster / slower"},
-        {"Wheel (flying)", "Zoom (field of view)"}, {"G", "Toggle the graph editor"}, {"?", "This list"},
-      };
-      if (ImGui::BeginTable("##keys", 2, ImGuiTableFlags_RowBg))
-      {
-        for (const auto& r : rows)
-        {
-          ImGui::TableNextRow();
-          ImGui::TableNextColumn();
-          ImGui::TextColored(CurrentPalette().accent, "%s", r[0]);
-          ImGui::TableNextColumn();
-          ImGui::TextUnformatted(r[1]);
-        }
-        ImGui::EndTable();
-      }
+      DrawShortcutsList(s);
       ImGui::End();
     }
 
@@ -3185,128 +3162,132 @@ namespace IW4Iris::Editor
     void HandleShortcuts(Session& s)
     {
       auto& io = ImGui::GetIO();
-      if (io.WantTextInput)
+      if (io.WantTextInput || CapturingKey())
         return;
-      auto pressed = [](ImGuiKey key) { return ImGui::IsKeyPressed(key, false); };
+      auto on = [&](std::string_view action) { return ActionPressed(s, action); };
       if (Runtime::IsFlying())
       {
         // While flying the keys move the camera. Only keys that do not
-        // steer it work: leaving fly mode (toggled with F; the cursor is
+        // steer it work: leaving fly mode (its key, or Esc; the cursor is
         // hidden) and adding a key from the view.
-        if (s.flying && (pressed(ImGuiKey_F) || pressed(ImGuiKey_Escape)))
+        if (s.flying && (on("camera.fly") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
           s.flying = false;
-        if (pressed(ImGuiKey_K))
+        if (on("camera.add-key"))
           s.Post([] { Runtime::AddKeyFromView(); });
         return;
       }
-      // With a scene object selected, G / R / S / F / Del / Ctrl+D act on it.
+      // With a scene object selected, its keys (move, rotate, ...) win.
       if (HandleObjectShortcuts(s))
         return;
-      const bool ctrl = io.KeyCtrl;
-      if (ctrl && pressed(ImGuiKey_Z))
-        io.KeyShift ? (void)s.Redo() : (void)s.Undo();
-      else if (ctrl && pressed(ImGuiKey_Y))
+      auto& t = s.project.timeline;
+      if (on("edit.undo"))
+        s.Undo();
+      if (on("edit.redo"))
         s.Redo();
-      else if (ctrl && pressed(ImGuiKey_S))
+      if (on("file.save"))
       {
         if (s.projectFile.empty())
           ui.saveAsPopup = true;
         else
           SaveCurrent(s, s.projectFile.string());
       }
-      else if (ctrl && pressed(ImGuiKey_O))
+      if (on("file.open"))
         ui.openPopup = true;
-      else if (ctrl && (pressed(ImGuiKey_K) || (io.KeyShift && pressed(ImGuiKey_P))))
+      if (on("edit.palette"))
         OpenCommandPalette();
-      else if (ctrl && pressed(ImGuiKey_N))
+      if (on("file.new"))
         s.Post([] { Runtime::NewProject(); });
-      else if (ctrl && pressed(ImGuiKey_C))
+      if (on("keys.copy"))
         CopySelectedKeys(s);
-      else if (ctrl && pressed(ImGuiKey_V))
+      if (on("keys.paste"))
         PasteKeys(s);
-      else if (!ctrl)
+      if (on("playback.toggle"))
+        TogglePlay(s);
+      const int second = static_cast<int>(std::llround(t.frameRate.Fps()));
+      if (on("playback.frame-back"))
+        StepFrames(s, -1);
+      if (on("playback.frame-forward"))
+        StepFrames(s, 1);
+      if (on("playback.second-back"))
+        StepFrames(s, -second);
+      if (on("playback.second-forward"))
+        StepFrames(s, second);
+      if (on("playback.go-in"))
+        RequestSeek(s, t.inPoint);
+      if (on("playback.go-out"))
+        RequestSeek(s, t.outPoint);
+      if (on("playback.go-start"))
+        RequestSeek(s, t.start);
+      if (on("playback.go-end"))
+        RequestSeek(s, t.end);
+      // Previous / next edit point (keys, markers, cuts, clips, in/out).
+      if (on("playback.previous-point"))
+        if (const auto prev = iris::PreviousPoint(s.playhead, EditPoints(s)))
+          RequestSeek(s, *prev);
+      if (on("playback.next-point"))
+        if (const auto next = iris::NextPoint(s.playhead, EditPoints(s)))
+          RequestSeek(s, *next);
+      if (on("timeline.set-in"))
+        SetInPoint(s, s.playhead);
+      if (on("timeline.set-out"))
+        SetOutPoint(s, s.playhead);
+      if (on("timeline.zoom-in"))
+        ZoomTimeline(s, 0.7);
+      if (on("timeline.zoom-out"))
+        ZoomTimeline(s, 1.0 / 0.7);
+      if (on("timeline.fit"))
+        FitTimeline(s);
+      if (on("camera.add-key"))
+        s.Post([] { Runtime::AddKeyFromView(); });
+      if (on("camera.update-key"))
+        if (auto* cam = s.SelectedCamera(); cam && s.selectedKeys.size() == 1)
+          if (const auto view = Runtime::LastAppliedCamera())
+            if (*s.selectedKeys.begin() < cam->path.Size())
+            {
+              auto& k = cam->path.MutableKeys()[*s.selectedKeys.begin()];
+              k.position = view->position;
+              k.angles = view->angles;
+              k.horizontalFov = view->horizontalFov;
+              cam->path.InvalidateCache();
+              s.Commit("Update key from view");
+            }
+      if (on("keys.delete"))
+        DeleteSelectedKeys(s);
+      if (on("timeline.marker"))
+        AddMarker(s);
+      if (on("players.previous"))
+        StepPlayer(s, -1);
+      if (on("players.next"))
+        StepPlayer(s, 1);
+      if (on("camera.free-view") && !Capture::IsActive())
       {
-        auto& t = s.project.timeline;
-        if (pressed(ImGuiKey_Space))
-          TogglePlay(s);
-        if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow))
-          StepFrames(s, io.KeyShift ? -static_cast<int>(std::llround(t.frameRate.Fps())) : -1);
-        if (ImGui::IsKeyPressed(ImGuiKey_RightArrow))
-          StepFrames(s, io.KeyShift ? static_cast<int>(std::llround(t.frameRate.Fps())) : 1);
-        if (pressed(ImGuiKey_Home))
-          RequestSeek(s, io.KeyShift ? t.start : t.inPoint);
-        if (pressed(ImGuiKey_End))
-          RequestSeek(s, io.KeyShift ? t.end : t.outPoint);
-        // Up / Down: previous / next edit point (keys, markers, cuts, clips, in/out).
-        if (ImGui::IsKeyPressed(ImGuiKey_UpArrow))
-          if (const auto prev = iris::PreviousPoint(s.playhead, EditPoints(s)))
-            RequestSeek(s, *prev);
-        if (ImGui::IsKeyPressed(ImGuiKey_DownArrow))
-          if (const auto next = iris::NextPoint(s.playhead, EditPoints(s)))
-            RequestSeek(s, *next);
-        // In / out at the playhead: I and O (B and N still work).
-        if (pressed(ImGuiKey_I) || pressed(ImGuiKey_B))
-          SetInPoint(s, s.playhead);
-        if (pressed(ImGuiKey_O) || pressed(ImGuiKey_N))
-          SetOutPoint(s, s.playhead);
-        if (ImGui::IsKeyPressed(ImGuiKey_Equal) || ImGui::IsKeyPressed(ImGuiKey_KeypadAdd))
-          ZoomTimeline(s, 0.7);
-        if (ImGui::IsKeyPressed(ImGuiKey_Minus) || ImGui::IsKeyPressed(ImGuiKey_KeypadSubtract))
-          ZoomTimeline(s, 1.0 / 0.7);
-        if (pressed(ImGuiKey_Backslash))
-          FitTimeline(s);
-        if (pressed(ImGuiKey_K))
-          s.Post([] { Runtime::AddKeyFromView(); });
-        if (pressed(ImGuiKey_U))
-          if (auto* cam = s.SelectedCamera(); cam && s.selectedKeys.size() == 1)
-            if (const auto view = Runtime::LastAppliedCamera())
-              if (*s.selectedKeys.begin() < cam->path.Size())
-              {
-                auto& k = cam->path.MutableKeys()[*s.selectedKeys.begin()];
-                k.position = view->position;
-                k.angles = view->angles;
-                k.horizontalFov = view->horizontalFov;
-                cam->path.InvalidateCache();
-                s.Commit("Update key from view");
-              }
-        if (pressed(ImGuiKey_Delete))
-          DeleteSelectedKeys(s);
-        if (pressed(ImGuiKey_M))
-          AddMarker(s);
-        if (pressed(ImGuiKey_LeftBracket))
-          StepPlayer(s, -1);
-        if (pressed(ImGuiKey_RightBracket))
-          StepPlayer(s, 1);
-        if (pressed(ImGuiKey_V) && !Capture::IsActive())
+        if (s.freeView)
+          ShowShot(s);
+        else
+          s.freeView = true;
+      }
+      if (on("camera.fly"))
+        s.flying = !s.flying;
+      if (on("timeline.graph"))
+        ui.timeline.graph = !ui.timeline.graph;
+      if (on("view.shortcuts"))
+        Shown(Panel::Shortcuts) = !Shown(Panel::Shortcuts);
+      if (on("camera.next") && !s.project.cameras.empty())
+      {
+        auto& cams = s.project.cameras;
+        auto it = std::find_if(cams.begin(), cams.end(), [&](const iris::CameraDef& c) { return c.id == s.project.activeCameraId; });
+        const auto next = it == cams.end() || it + 1 == cams.end() ? cams.begin() : it + 1;
+        s.project.activeCameraId = next->id;
+        s.selectedCamera = next->id;
+        s.Commit("Change active camera");
+      }
+      for (int i = 0; i < 9; ++i)
+        if (on("camera.select-" + std::to_string(i + 1)) && i < static_cast<int>(s.project.cameras.size()))
         {
-          if (s.freeView)
-            ShowShot(s);
-          else
-            s.freeView = true;
-        }
-        if (pressed(ImGuiKey_F))
-          s.flying = !s.flying;
-        if (pressed(ImGuiKey_G))
-          ui.timeline.graph = !ui.timeline.graph;
-        if (pressed(ImGuiKey_Slash) && io.KeyShift)
-          Shown(Panel::Shortcuts) = !Shown(Panel::Shortcuts);
-        if (pressed(ImGuiKey_C) && !s.project.cameras.empty())
-        {
-          auto& cams = s.project.cameras;
-          auto it = std::find_if(cams.begin(), cams.end(), [&](const iris::CameraDef& c) { return c.id == s.project.activeCameraId; });
-          const auto next = it == cams.end() || it + 1 == cams.end() ? cams.begin() : it + 1;
-          s.project.activeCameraId = next->id;
-          s.selectedCamera = next->id;
+          s.project.activeCameraId = s.project.cameras[static_cast<std::size_t>(i)].id;
+          s.selectedCamera = s.project.activeCameraId;
           s.Commit("Change active camera");
         }
-        for (int i = 0; i < 9; ++i)
-          if (pressed(static_cast<ImGuiKey>(ImGuiKey_1 + i)) && i < static_cast<int>(s.project.cameras.size()))
-          {
-            s.project.activeCameraId = s.project.cameras[static_cast<std::size_t>(i)].id;
-            s.selectedCamera = s.project.activeCameraId;
-            s.Commit("Change active camera");
-          }
-      }
     }
   }
 
@@ -3890,7 +3871,7 @@ namespace IW4Iris::Editor
       DrawDiagnostics(s);
     if (Shown(Panel::History))
       DrawHistory(s);
-    DrawShortcuts();
+    DrawShortcuts(s);
     DrawHome(s);
     // A step or workspace chose its panels: bring them to the front now that
     // they have been drawn (the last one of each column wins its tab bar).

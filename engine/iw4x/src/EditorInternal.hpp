@@ -112,6 +112,7 @@ namespace IW4Iris::Editor
     // (focusing a panel that is not drawn yet does not pick its tab).
     std::vector<Panel> focusNext;
     bool selectExperiments = false;  // Diagnostics opens on its Experiments tab
+    bool openControls = false;       // Settings opens its Controls section
     std::optional<iris::Ease> easeClipboard;  // Copy ease / Paste ease (keys)
     bool layoutBuilt = false;
     bool resetLayout = false;
@@ -291,6 +292,14 @@ namespace IW4Iris::Editor
   // Experiments (A0): the catalogue, the running one, past results.
   void DrawExperiments(Session& s);
   void ShowExperiments();  // opens Diagnostics on the Experiments tab
+  void ShowControls();     // opens Settings at Controls
+
+  // Shortcuts (IrisEditorKeys.cpp). Every shortcut goes through the keymap.
+  bool ActionPressed(const Session& s, std::string_view action);
+  std::string ShortcutText(const Session& s, std::string_view action);  // first key, "" when none
+  bool CapturingKey();                       // Settings -> Controls waits for a key
+  void DrawControlsSettings(Session& s);
+  void DrawShortcutsList(Session& s);
   // Demo players (IrisEditorPlayers.cpp)
   void DrawPlayers(Session& s);
   void DrawPlayerTags(Session& s);          // viewport: names over players, click to select

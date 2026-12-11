@@ -66,29 +66,29 @@ namespace IW4Iris::Editor
       };
 
       // Playback and time
-      add(s.playing ? "Pause" : "Play", "Space", "playback preview start stop", [](Session& x) { TogglePlay(x); });
-      add("Next frame", "Right", "step forward", [](Session& x) { StepFrames(x, 1); });
-      add("Previous frame", "Left", "step back", [](Session& x) { StepFrames(x, -1); });
-      add("Go to the in point", "Home", "start jump", [](Session& x) { RequestSeek(x, x.project.timeline.inPoint); });
-      add("Go to the out point", "End", "jump", [](Session& x) { RequestSeek(x, x.project.timeline.outPoint); });
-      add("Go to the next edit point", "Down", "key marker cut jump", [](Session& x) {
+      add(s.playing ? "Pause" : "Play", ShortcutText(s, "playback.toggle"), "playback preview start stop", [](Session& x) { TogglePlay(x); });
+      add("Next frame", ShortcutText(s, "playback.frame-forward"), "step forward", [](Session& x) { StepFrames(x, 1); });
+      add("Previous frame", ShortcutText(s, "playback.frame-back"), "step back", [](Session& x) { StepFrames(x, -1); });
+      add("Go to the in point", ShortcutText(s, "playback.go-in"), "start jump", [](Session& x) { RequestSeek(x, x.project.timeline.inPoint); });
+      add("Go to the out point", ShortcutText(s, "playback.go-out"), "jump", [](Session& x) { RequestSeek(x, x.project.timeline.outPoint); });
+      add("Go to the next edit point", ShortcutText(s, "playback.next-point"), "key marker cut jump", [](Session& x) {
         if (const auto t = iris::NextPoint(x.playhead, EditPoints(x)))
           RequestSeek(x, *t);
       });
-      add("Go to the previous edit point", "Up", "key marker cut jump", [](Session& x) {
+      add("Go to the previous edit point", ShortcutText(s, "playback.previous-point"), "key marker cut jump", [](Session& x) {
         if (const auto t = iris::PreviousPoint(x.playhead, EditPoints(x)))
           RequestSeek(x, *t);
       });
-      add("Set the in point at the playhead", "I", "range start render", [](Session& x) { SetInPoint(x, x.playhead); });
-      add("Set the out point at the playhead", "O", "range end render", [](Session& x) { SetOutPoint(x, x.playhead); });
+      add("Set the in point at the playhead", ShortcutText(s, "timeline.set-in"), "range start render", [](Session& x) { SetInPoint(x, x.playhead); });
+      add("Set the out point at the playhead", ShortcutText(s, "timeline.set-out"), "range end render", [](Session& x) { SetOutPoint(x, x.playhead); });
       add("In / out: the whole timeline", "", "range reset render all", [](Session& x) {
         x.project.timeline.inPoint = x.project.timeline.start;
         x.project.timeline.outPoint = x.project.timeline.end;
         x.Commit("In/out: whole timeline");
       });
-      add("Show the whole timeline", "\\", "fit zoom view", [](Session& x) { FitTimeline(x); });
-      add("Zoom the timeline in", "+", "", [](Session& x) { ZoomTimeline(x, 0.7); });
-      add("Zoom the timeline out", "-", "", [](Session& x) { ZoomTimeline(x, 1.0 / 0.7); });
+      add("Show the whole timeline", ShortcutText(s, "timeline.fit"), "fit zoom view", [](Session& x) { FitTimeline(x); });
+      add("Zoom the timeline in", ShortcutText(s, "timeline.zoom-in"), "", [](Session& x) { ZoomTimeline(x, 0.7); });
+      add("Zoom the timeline out", ShortcutText(s, "timeline.zoom-out"), "", [](Session& x) { ZoomTimeline(x, 1.0 / 0.7); });
       add(tl.loop.enabled ? "Stop looping" : "Loop the in / out range", "", "repeat cycle", [](Session& x) {
         auto& t = x.project.timeline;
         t.loop.enabled = !t.loop.enabled;
@@ -99,11 +99,11 @@ namespace IW4Iris::Editor
         }
         x.Commit("Loop region");
       });
-      add("Add a marker at the playhead", "M", "flag bookmark moment", [](Session& x) { AddMarker(x); });
-      add("Graph editor", "G", "curves keys bezier", [](Session&) { Ui().timeline.graph = !Ui().timeline.graph; });
+      add("Add a marker at the playhead", ShortcutText(s, "timeline.marker"), "flag bookmark moment", [](Session& x) { AddMarker(x); });
+      add("Graph editor", ShortcutText(s, "timeline.graph"), "curves keys bezier", [](Session&) { Ui().timeline.graph = !Ui().timeline.graph; });
 
       // Cameras
-      add("Add a camera key from the view", "K", "keyframe dolly path",
+      add("Add a camera key from the view", ShortcutText(s, "camera.add-key"), "keyframe dolly path",
           [](Session& x) { x.Post([] { Runtime::AddKeyFromView(); }); });
       add("Create a camera from the view", "", "new static tripod shot", [](Session& x) { CameraFromView(x); });
       add("Move the selected camera to the view", "", "update place", [](Session& x) { MoveCameraToView(x); });
@@ -114,7 +114,7 @@ namespace IW4Iris::Editor
             else
               x.freeView = true;
           })->enabled = !capturing;
-      add(s.flying ? "Stop flying" : "Fly the free camera", "F", "navigate wasd move", [](Session& x) { x.flying = !x.flying; });
+      add(s.flying ? "Stop flying" : "Fly the free camera", ShortcutText(s, "camera.fly"), "navigate wasd move", [](Session& x) { x.flying = !x.flying; });
       add("Add a camera cut at the playhead", "", "edit switch scissors", [](Session& x) {
         x.project.cuts.AddCut({x.playhead, x.project.activeCameraId, CutAngle(x)});
         x.project.useCameraCuts = true;
@@ -134,8 +134,8 @@ namespace IW4Iris::Editor
       // Demo players
       if (!s.players.Players().empty())
       {
-        add("Next player", "]", "demo select", [](Session& x) { StepPlayer(x, 1); });
-        add("Previous player", "[", "demo select", [](Session& x) { StepPlayer(x, -1); });
+        add("Next player", ShortcutText(s, "players.next"), "demo select", [](Session& x) { StepPlayer(x, 1); });
+        add("Previous player", ShortcutText(s, "players.previous"), "demo select", [](Session& x) { StepPlayer(x, -1); });
         const bool sel = s.players.Find(s.selectedPlayer) != nullptr;
         add("Watch the selected player: their eyes", "", "pov first person demo", [](Session& x) {
           WatchSelectedPlayer(x, iris::CameraMode::PlayerEyes, false);
@@ -170,6 +170,10 @@ namespace IW4Iris::Editor
       add("Add a prop or an effect", "", "object model explosion smoke fx", [](Session&) { Shown(Panel::Assets) = true; });
       add("Film set: load a map for actors", "", "director map level scene", [](Session&) { Shown(Panel::Director) = true; });
       add("Shot presets", "", "orbit reveal push template", [](Session&) { Shown(Panel::Presets) = true; });
+      add("Controls: change the keyboard shortcuts", "", "keys keymap shortcuts bindings hotkeys rebind blender premiere",
+          [](Session&) { ShowControls(); });
+      add("Keyboard shortcuts (list)", ShortcutText(s, "view.shortcuts"), "keys help cheat sheet",
+          [](Session&) { Shown(Panel::Shortcuts) = true; });
       add("Experiments (engine research)", "", "diagnostics test research depth green screen hud dvars passes",
           [](Session&) { ShowExperiments(); });
       for (const auto& e : iris::ExperimentCatalogue())
@@ -190,16 +194,16 @@ namespace IW4Iris::Editor
       }
 
       // Project
-      add("Save", "Ctrl+S", "project write", [](Session& x) { SaveProject(x); });
+      add("Save", ShortcutText(s, "file.save"), "project write", [](Session& x) { SaveProject(x); });
       add("Save as ...", "", "project copy", [](Session&) { Ui().saveAsPopup = true; });
-      add("Open a project ...", "Ctrl+O", "load", [](Session&) { Ui().openPopup = true; });
-      add("New project", "Ctrl+N", "empty start", [](Session& x) { x.Post([] { Runtime::NewProject(); }); });
+      add("Open a project ...", ShortcutText(s, "file.open"), "load", [](Session&) { Ui().openPopup = true; });
+      add("New project", ShortcutText(s, "file.new"), "empty start", [](Session& x) { x.Post([] { Runtime::NewProject(); }); });
       add("Start screen", "", "home welcome begin", [](Session& x) {
         x.settings.showHome = true;
         Ui().homeOpen = true;
       });
-      add("Undo", "Ctrl+Z", "back revert", [](Session& x) { x.Undo(); })->enabled = s.history.CanUndo();
-      add("Redo", "Ctrl+Y", "again", [](Session& x) { x.Redo(); })->enabled = s.history.CanRedo();
+      add("Undo", ShortcutText(s, "edit.undo"), "back revert", [](Session& x) { x.Undo(); })->enabled = s.history.CanUndo();
+      add("Redo", ShortcutText(s, "edit.redo"), "again", [](Session& x) { x.Redo(); })->enabled = s.history.CanRedo();
 
       // Output
       add("Record the in / out range", "", "render capture video export frames", [](Session&) {

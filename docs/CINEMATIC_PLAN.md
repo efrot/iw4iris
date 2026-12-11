@@ -73,7 +73,7 @@ project format.
 | ID | Approach | Research / dependencies | State |
 |---|---|---|---|
 | A2.1 | Step bar stays; each step's panel lists its tools; step and layout remembered per project | — | Exists (step bar: New); per-project memory: Planned |
-| A2.2 | Every new action in the palette with synonyms; "recent actions"; shortcuts window reads the keymap | A2.3 | Exists (palette, shortcuts window); additions: Planned |
+| A2.2 | Every new action in the palette with synonyms; "recent actions"; shortcuts window reads the keymap | A2.3 | Exists (palette, shortcuts window); the ? window and the palette now read the keymap, palette has *Controls* (2026-12-11); every new action with synonyms, "recent actions": Planned |
 | A2.3 | Stable action IDs; keymap JSON in user settings; Settings → Controls (search, press-to-bind, conflicts with swap / replace, reset, import / export); presets IW4Iris / Blender-like / AE-Premiere-like; free-camera controls; gamepad if IW4x's own support can be used. Keymap logic in core (`iris/keymap`), unit-tested | IW4x gamepad declarations | Planned |
 | A2.4 | Font (Rubik or a system font, size), rounding, density, themes (dark, darker, light, high contrast), start-screen wallpaper (dim, blur), named layouts; live preview; themes as JSON | — | Partly (UI scale, accent) |
 

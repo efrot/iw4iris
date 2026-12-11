@@ -52,6 +52,7 @@ the game yet, whatever its state.
 | Graphic tracking: world, actor attach point, billboard, camera lens, parenting | Unit-tested (maths) | in-game bone reports unverified |
 | View / projection maths for renderer, gizmos and picking | Unit-tested | both depth conventions |
 | Deterministic shake | Unit-tested | |
+| Rebindable shortcuts (A2.3): 52 actions with stable IDs, contexts (global / object selected), presets IW4Iris / Blender-like / Premiere-like, conflicts with swap / replace, reset, copy / paste as JSON; Settings → Controls with search and press-to-bind; the ? window and the palette read the keymap | Unit-tested (core `iris/keymap`); editor Windows-built | the flying keys (handled by the runtime, not the editor) and F1 are not rebindable yet; gamepad not researched |
 | Ease shapes (overshoot, bounce, spring with an amount) and 12 ease presets; saved per key, older files read unchanged (A4.4) | Unit-tested (core); editor Windows-built | Key inspector *Ease shape* / *Ease presets*, key menu → *Ease* (favourites first, copy / paste ease); graph-editor keys (property tracks) use shapes from files but have no shape control yet |
 | Shake presets (handheld, walk, run, breathe, vehicle, earthquake, drone, explosion hit), per-axis amounts, keyable intensity, hits on markers (kill, beat, ...) (A4.3) | Unit-tested (core); editor Windows-built | the previous shake is the *Handheld* preset and gives exactly the same frames (tested) |
 

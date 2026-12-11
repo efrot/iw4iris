@@ -12,7 +12,7 @@ What is tested, by what, and where it runs. In-game procedures are in
 | Development machine | `build\cmake-win32\Release\iw4iris_tests.exe`, plus the real-data tests below; in-game checks | before each push |
 | Real-data tests (opt-in) | read the local game installation; **never run in public CI** (no game files there, and none may be uploaded) | development machine |
 
-## Automated suites (`iw4iris_tests`, 243 cases)
+## Automated suites (`iw4iris_tests`, 248 cases)
 
 | Area | Files | Cases |
 |---|---|---|
@@ -30,6 +30,7 @@ What is tested, by what, and where it runs. In-game procedures are in
 | **Texture Studio rules** | `test_textures` | 6 |
 | **Texture index (archives, search order)** | `test_texture_index` | 2 |
 | **Experiments (A0): catalogue, picture comparison, depth, dvar listing, findings, result file** | `test_experiments` | 8 |
+| **Keymap (A2.3): actions, chords, presets, conflicts, swap / replace, JSON** | `test_keymap` | 5 |
 
 Python: `tests/python/test_blender_addon.py`, `tests/python/test_gsc.py`.
 

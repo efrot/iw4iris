@@ -362,6 +362,25 @@ folder `iw4iris\experiments\<time>-<id>` (or a support bundle).
    error. Change the frame rate by hand: the *Destination* shows "Choose
    where it goes ..." again.
 
+### 18. Rebindable shortcuts (A2.3)
+
+1. Without touching Controls, check the usual keys: Space, ← / →
+   (Shift: 1 s), Home / End, ↑ / ↓, I / O, K, M, Ctrl+Z / Ctrl+Y, Ctrl+K,
+   ?, 1–9, and with an object selected G / R / S / F / Del / Esc / Ctrl+D.
+   **Expect** the same as before.
+2. Settings → *Controls*: search "marker", click **M**, press **J**.
+   **Expect** J adds a marker, M does nothing; the ? window and Ctrl+K show
+   J.
+3. Give *Add a key from the view* the key **J**. **Expect** "J is already
+   used by: Add a marker" with *Swap* / *Replace*. *Swap*: K adds markers,
+   J adds keys.
+4. *Reset all*; *Keys like* → *Blender-like*: I adds a key, Ctrl+Home
+   sets the in point, F3 opens the palette.
+5. *Copy keys*, change something, *Paste keys*: back to the copied keys.
+   Copy some other text and *Paste keys*: "no keys", nothing changes.
+6. Restart the game: the keys are kept.
+7. While the "press a key" window is open, Space does not play.
+
 ### Extended (later releases)
 
 * Rewind correctness: a frame reached by seeking backwards must equal the

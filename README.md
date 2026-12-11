@@ -875,6 +875,16 @@ markers that you can edit.
 
 ## 14. Keyboard shortcuts
 
+These are the IW4Iris keys. **Settings → Controls (keyboard shortcuts)**
+(or Ctrl+K "controls") changes them: search an action or a key, click a key
+and press a new one, **+** adds another key, right-click removes one. A key
+that another action already uses offers *Swap* or *Replace*. *Keys like*
+switches to Blender-like or Premiere-like keys; *Reset* puts one action
+back, *Reset all* all of them; *Copy keys* / *Paste keys* carry your keys
+as JSON. The **?** window and the command palette show your keys. The
+flying keys (W A S D, Q / E, Space / Ctrl, Shift / Alt) and F1 are not
+rebindable yet.
+
 | Key | Action |
 | --- | --- |
 | **F1** | show / hide the editor |

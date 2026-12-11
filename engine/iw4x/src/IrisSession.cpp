@@ -129,6 +129,13 @@ namespace IW4Iris
       u.recentMaps = j.value("recentMaps", u.recentMaps);
       u.favoritePlayers = j.value("favoritePlayers", u.favoritePlayers);
       u.favoriteEases = j.value("favoriteEases", u.favoriteEases);
+      if (const auto k = j.find("keymap"); k != j.end() && k->is_object())
+      {
+        std::vector<std::string> warnings;
+        u.keymap = iris::Keymap::FromJson(k->dump(), warnings);
+        for (const auto& w : warnings)
+          Log::Warn("Settings, keys: {}", w);
+      }
       u.momentPreRoll = std::clamp(j.value("momentPreRoll", u.momentPreRoll), 0.0, 60.0);
       u.momentPostRoll = std::clamp(j.value("momentPostRoll", u.momentPostRoll), 0.0, 60.0);
       u.fontFolders = j.value("fontFolders", u.fontFolders);
@@ -147,7 +154,7 @@ namespace IW4Iris
   void SaveSettings(const Session& s)
   {
     const auto& u = s.settings;
-    const nlohmann::json j{{"uiScale", u.uiScale},
+    nlohmann::json j{{"uiScale", u.uiScale},
                            {"accent", u.accent},
                            {"onboarding", u.onboarding},
                            {"showHome", u.showHome},
@@ -184,6 +191,7 @@ namespace IW4Iris
                            {"guideSafeAreas", u.guideSafeAreas},
                            {"guideHorizon", u.guideHorizon},
                            {"guideAspect", u.guideAspect}};
+    j["keymap"] = nlohmann::json::parse(u.keymap.ToJson());
     std::error_code ec;
     std::filesystem::create_directories(s.baseDirectory, ec);
     const auto file = s.baseDirectory / "settings.json";

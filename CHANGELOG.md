@@ -4,6 +4,11 @@
 
 ### Added
 
+* **Rebindable shortcuts**: Settings → Controls lists every editor
+  action; click a key and press a new one, add more than one key, remove
+  keys, swap or replace when a key is taken, reset, switch to
+  Blender-like or Premiere-like keys, and copy / paste your keys as JSON.
+  The ? window and the command palette show your keys.
 * **Recording destinations**: one choice sets format, frame rate and
   quality for YouTube (4K, 1440p, 1080p at 60 FPS), vertical video, a
   ProRes 422 HQ editing master, an FFV1 archive or a PNG sequence for
