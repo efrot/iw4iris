@@ -2012,8 +2012,14 @@ namespace IW4Iris::Editor
           }
         ImGui::EndCombo();
       }
-      if (iris::IsImageSequence(r.format))
+      if (iris::HasBuiltinEncoder(r.format))
+      {
         c |= ImGui::Checkbox("Encode with FFmpeg instead of the built-in writer", &r.useFfmpeg);
+        if (r.format == iris::OutputFormat::H264)
+          HelpMarker("Without FFmpeg, MP4 files are written by Windows' own H.264 encoder (4:2:0, no sound: the "
+                     "music goes next to the video as a WAV file). FFmpeg (x264) adds the encoder preset, 4:4:4 "
+                     "colour and the music inside the file.");
+      }
 
       if (ImGui::BeginCombo("Frame rate", r.frameRate.ToString().c_str()))
       {
@@ -2049,9 +2055,25 @@ namespace IW4Iris::Editor
       }
       if (r.format == iris::OutputFormat::H264 || r.format == iris::OutputFormat::H265)
       {
-        c |= ImGui::SliderInt("CRF", &r.crf, 0, 51);
+        const bool windowsEncoder = r.format == iris::OutputFormat::H264 && !r.useFfmpeg;
+        c |= ImGui::SliderInt("Quality (CRF)", &r.crf, 0, 51);
+        if (windowsEncoder)
+          ImGui::SetItemTooltip("Lower is better and bigger. The built-in writer turns it into a bitrate: %.0f Mbit/s "
+                                "at the game resolution and this frame rate.",
+                                iris::BuiltinH264Bitrate(s.status.renderWidth, s.status.renderHeight, r.frameRate, r.crf) / 1.0e6);
+        else
+          ImGui::SetItemTooltip("Lower is better and bigger; 16 is visually lossless for editing.");
+        ImGui::BeginDisabled(windowsEncoder);
         c |= ImGui::InputText("Preset", &r.preset);
+        if (windowsEncoder)
+          ImGui::SetItemTooltip("An FFmpeg setting: tick 'Encode with FFmpeg' to use it.");
+        ImGui::EndDisabled();
+        // Left clickable while ticked, so the check's "untick 4:4:4" can be done.
+        ImGui::BeginDisabled(windowsEncoder && !r.chroma444);
         c |= ImGui::Checkbox("4:4:4 chroma", &r.chroma444);
+        if (windowsEncoder)
+          ImGui::SetItemTooltip("Needs FFmpeg: the built-in writer encodes 4:2:0.");
+        ImGui::EndDisabled();
       }
       if (r.format == iris::OutputFormat::JpegSequence)
         c |= ImGui::SliderInt("JPEG quality", &r.jpegQuality, 1, 100);

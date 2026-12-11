@@ -94,6 +94,22 @@ screenshot) in the issue tracker. Each step names what it verifies.
    arrive at the earlier time. *(restart-and-replay seek)*
 4. Add playback-speed keys (clock button) with a dip to 0.25; play.
    **Expect** slow motion in the dip.
+5. Play a demo, open a match, a film set or let a demo end, then play a
+   demo again. **Expect** colour from the first frame (never black and
+   white). *(patch 0003: configstring backlog)*
+6. While a demo of one map plays (e.g. Favela), press Play on a demo of
+   another map (e.g. Highrise). **Expect** the main menu for a moment, then
+   the new demo on its own map; no crash. iw4iris.log: "other map ... leaving
+   to the main menu first". *(demo switch across maps)*
+7. While a demo plays, press Play on another demo of the **same** map.
+   **Expect** it restarts in place without the main menu (log: "same map:
+   restarted in place").
+8. Seek backwards ten times, then type `fs_listOpenFiles` or check the
+   console's "File Handles" listing. **Expect** one open demo file, not
+   one per seek. *(handle leak)*
+9. Play a long demo, then a short one. **Expect** the timeline to end
+   with the short demo; with an in point set, or keys after its end, the
+   timeline keeps its length. *(timeline refit)*
 
 ### 5a. Angles (two demos of one match)
 
@@ -137,6 +153,22 @@ Needs two players' demos of the same match (same map, same session).
    on failure the error shows FFmpeg's output.
 4. Disconnect / `vid_restart` during a capture. **Expect** "failed" with a
    clear message, never a crash or a half-written file without a report.
+
+### 7a. MP4 without FFmpeg
+
+1. Recording panel: Format H.264, *Encode with FFmpeg* unticked; hover
+   *Quality (CRF)*. **Expect** a bitrate in Mbit/s; *Preset* greyed out
+   with a tooltip.
+2. Record 10 s at 60 FPS. **Expect** iw4iris.log "MP4: Windows H.264
+   encoder", an `.mp4` that plays in the Windows media player and in a
+   video editor, exactly 600 frames (e.g. `ffprobe -count_frames`), the
+   same colours as the game (no washed-out or crushed blacks).
+3. With music in the project: **Expect** the warning that the built-in
+   writer has no sound, and a `.wav` next to the `.mp4`.
+4. Tick 4:4:4 with FFmpeg unticked. **Expect** an error that names FFmpeg;
+   tick *Encode with FFmpeg*: the recording runs through FFmpeg.
+5. Record the same range twice. **Expect** the same frame count; the
+   files may differ only in their metadata.
 
 ### 7. Look
 

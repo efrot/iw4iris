@@ -8,6 +8,7 @@
 #include "Engine.hpp"
 #include "Log.hpp"
 #include "Session.hpp"
+#include "VideoWriter.hpp"
 
 #include <iris/beatsync.hpp>
 #include <iris/preflight.hpp>
@@ -145,6 +146,18 @@ namespace IW4Iris::Capture
       std::string base_;
       bool jpeg_;
       int quality_;
+    };
+
+    // H.264 MP4 through Windows' own encoder (VideoWriter); frames in order.
+    class Mp4Encoder final : public Encoder
+    {
+    public:
+      explicit Mp4Encoder(std::unique_ptr<VideoWriter::Mp4Writer> writer) : writer_(std::move(writer)) {}
+      bool Write(const Frame& f, std::string* error) override { return writer_->Write(f.bgra.data(), f.width, f.height, error); }
+      bool Finish(std::string* error) override { return writer_->Finish(error); }
+
+    private:
+      std::unique_ptr<VideoWriter::Mp4Writer> writer_;
     };
 
     // Raw BGRA frames into FFmpeg's stdin.
@@ -562,10 +575,15 @@ namespace IW4Iris::Capture
         loadedAngle = editorSession.loadedAngle;
       }
       const auto checkRange = iris::ResolveRange(s, project->timeline);
-      if (s.includeAudio && project->audio && !project->audio->muted && !FindFfmpeg(ffmpeg))
+      const bool withMusic = s.includeAudio && project->audio && !project->audio->muted;
+      if (withMusic && !FindFfmpeg(ffmpeg))
         issues.push_back({iris::Issue::Severity::Warning,
                           "The music is not included: putting it in the video (or next to an image sequence) needs "
                           "FFmpeg."});
+      else if (withMusic && s.format == iris::OutputFormat::H264 && !s.useFfmpeg)
+        issues.push_back({iris::Issue::Severity::Warning,
+                          "The built-in MP4 writer has no sound: the music is written next to the video as a WAV "
+                          "file. Tick 'Encode with FFmpeg' to have it inside the video."});
       // A recording shows the demo that plays: every cut in the range must
       // belong to it (another angle would record the wrong player's view).
       if (Engine::IsDemoPlaying() && !project->angles.empty())
@@ -677,9 +695,11 @@ namespace IW4Iris::Capture
       return false;
     }
 
-    // The music: in a video file, or a WAV file next to an image sequence.
+    // The music: in a video file FFmpeg writes, otherwise a WAV file next to
+    // the sequence or the built-in writer's MP4 (which has no sound).
+    const bool builtin = iris::HasBuiltinEncoder(s.format) && !s.useFfmpeg;
     const auto music = MusicFor(project, s, range.first, range.count);
-    if (music && iris::IsImageSequence(s.format))
+    if (music && (iris::IsImageSequence(s.format) || builtin))
     {
       const auto exe = FindFfmpeg(ffmpeg);
       double seconds = s.frameRate.FrameToSeconds(range.first + range.count) - s.frameRate.FrameToSeconds(range.first);
@@ -693,11 +713,20 @@ namespace IW4Iris::Capture
     }
 
     // Encoder
-    const bool builtin = iris::HasBuiltinEncoder(s.format) && !s.useFfmpeg;
-    if (builtin)
+    if (builtin && iris::IsImageSequence(s.format))
     {
       encoder = std::make_unique<ImageSequenceEncoder>(outputDirectory, baseName,
                                                        s.format == iris::OutputFormat::JpegSequence, s.jpegQuality);
+    }
+    else if (builtin)
+    {
+      const auto out = iris::BuildOutputPath(s, outputDirectory.string(), baseName);
+      const auto bitrate = iris::BuiltinH264Bitrate(Engine::RenderWidth(), Engine::RenderHeight(), s.frameRate, s.crf);
+      auto writer = VideoWriter::OpenMp4(std::filesystem::path(out), Engine::RenderWidth(), Engine::RenderHeight(),
+                                         s.frameRate, bitrate, error);
+      if (!writer)
+        return false;
+      encoder = std::make_unique<Mp4Encoder>(std::move(writer));
     }
     else
     {

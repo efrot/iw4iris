@@ -31,9 +31,23 @@ namespace iris
     std::optional<OutputFormat> OutputFormatFromString(std::string_view text);
     std::string_view DisplayName(OutputFormat format);
     bool IsImageSequence(OutputFormat format);
-    // Formats the built-in encoder writes without FFmpeg.
+    // Formats the built-in encoder writes without FFmpeg: PNG / JPEG
+    // sequences, and H.264 MP4 through Windows' own encoder (Media
+    // Foundation, 4:2:0).
     bool HasBuiltinEncoder(OutputFormat format);
     std::string_view FileExtension(OutputFormat format);
+
+    // The bitrate the built-in MP4 writer asks for (bits per second). Its
+    // encoder has no CRF, so the CRF setting picks a bitrate on the same
+    // scale (6 CRF steps double it); CRF 16 at 1080p60 is about 40 Mbit/s,
+    // more than enough to edit from. Clamped to 2..160 Mbit/s.
+    std::uint32_t BuiltinH264Bitrate(int width, int height, const FrameRate& rate, int crf);
+
+    // BGRA (top-down rows of width * 4 bytes) to NV12: the luma plane, then
+    // interleaved Cb/Cr at half size (width * height * 3 / 2 bytes), with
+    // BT.709 limited-range coefficients, the colour HD video players and
+    // editors assume. width and height must be even.
+    void BgraToNv12(const std::uint8_t* bgra, int width, int height, std::uint8_t* nv12);
 
     enum class RangeMode
     {

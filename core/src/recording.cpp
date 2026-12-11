@@ -59,7 +59,55 @@ namespace iris
 
     bool HasBuiltinEncoder(OutputFormat format)
     {
-        return IsImageSequence(format);
+        return IsImageSequence(format) || format == OutputFormat::H264;
+    }
+
+    std::uint32_t BuiltinH264Bitrate(int width, int height, const FrameRate& rate, int crf)
+    {
+        const double fps = rate.Valid() ? rate.Fps() : 60.0;
+        const double bitsPerPixel = 0.15 * std::pow(2.0, (23.0 - std::clamp(crf, 0, 51)) / 6.0);
+        const double bits = std::max(0, width) * static_cast<double>(std::max(0, height)) * fps * bitsPerPixel;
+        return static_cast<std::uint32_t>(std::clamp(bits, 2.0e6, 160.0e6));
+    }
+
+    void BgraToNv12(const std::uint8_t* bgra, int width, int height, std::uint8_t* nv12)
+    {
+        // BT.709, limited range, 16-bit fixed point: Y = 16 + 219 * (0.2126 R
+        // + 0.7152 G + 0.0722 B), Cb = 128 + 224 * (B - Y') / 1.8556,
+        // Cr = 128 + 224 * (R - Y') / 1.5748 (R, G, B in 0..1). Each row of
+        // coefficients sums to the full scale (or 0), so grey stays grey.
+        constexpr std::int64_t yR = 11966, yG = 40254, yB = 4064;          // 219 / 255 * 65536 split
+        constexpr std::int64_t uR = -6596, uG = -22189, uB = 28785;         // 224 / 255 * 65536 scale
+        constexpr std::int64_t vR = 28785, vG = -26145, vB = -2640;
+        const std::size_t w = static_cast<std::size_t>(width);
+        const std::size_t h = static_cast<std::size_t>(height);
+        std::uint8_t* luma = nv12;
+        std::uint8_t* chroma = nv12 + w * h;
+        for (std::size_t y = 0; y < h; ++y)
+        {
+            const std::uint8_t* row = bgra + y * w * 4;
+            for (std::size_t x = 0; x < w; ++x)
+            {
+                const std::int64_t b = row[x * 4], g = row[x * 4 + 1], r = row[x * 4 + 2];
+                luma[y * w + x] = static_cast<std::uint8_t>(16 + ((yR * r + yG * g + yB * b + 32768) >> 16));
+            }
+        }
+        for (std::size_t y = 0; y + 1 < h; y += 2)
+        {
+            const std::uint8_t* top = bgra + y * w * 4;
+            const std::uint8_t* bottom = top + w * 4;
+            std::uint8_t* out = chroma + (y / 2) * w;
+            for (std::size_t x = 0; x + 1 < w; x += 2)
+            {
+                // The average of the 2x2 block (sums of four, so >> 18).
+                const std::int64_t b = top[x * 4] + top[x * 4 + 4] + bottom[x * 4] + bottom[x * 4 + 4];
+                const std::int64_t g = top[x * 4 + 1] + top[x * 4 + 5] + bottom[x * 4 + 1] + bottom[x * 4 + 5];
+                const std::int64_t r = top[x * 4 + 2] + top[x * 4 + 6] + bottom[x * 4 + 2] + bottom[x * 4 + 6];
+                constexpr std::int64_t offset = (std::int64_t{128} << 18) + (std::int64_t{1} << 17);
+                out[x] = static_cast<std::uint8_t>(std::clamp<std::int64_t>((offset + uR * r + uG * g + uB * b) >> 18, 16, 240));
+                out[x + 1] = static_cast<std::uint8_t>(std::clamp<std::int64_t>((offset + vR * r + vG * g + vB * b) >> 18, 16, 240));
+            }
+        }
     }
 
     std::string_view FileExtension(OutputFormat format)
@@ -172,6 +220,9 @@ namespace iris
         if (yuv420 && size.height % 2 != 0)
             error("Height must be even for 4:2:0 chroma subsampling.");
 
+        if (s.format == OutputFormat::H264 && !s.useFfmpeg && s.chroma444)
+            error("4:4:4 chroma needs FFmpeg: the built-in MP4 writer encodes 4:2:0. Untick 4:4:4 chroma, or tick "
+                  "'Encode with FFmpeg'.");
         if ((s.format == OutputFormat::H264 || s.format == OutputFormat::H265) && (s.crf < 0 || s.crf > 51))
             error("CRF must be between 0 and 51.");
         if (s.format == OutputFormat::JpegSequence && (s.jpegQuality < 1 || s.jpegQuality > 100))

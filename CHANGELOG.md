@@ -36,6 +36,32 @@
   pointing at a wall puts them on the floor in front of it, at the sky on
   the ground ahead. **P** places the selected one again. Dragging along X / Y
   keeps their feet on the ground.
+* **MP4 without FFmpeg**: H.264 recordings are written by Windows' own
+  H.264 encoder (Media Foundation, the software encoder, so the same file
+  on every PC) when *Encode with FFmpeg* is not ticked. *Quality (CRF)*
+  becomes a bitrate (the tooltip shows it); 4:2:0 only; the music goes
+  next to the video as a WAV file. FFmpeg stays available for the x264
+  preset, 4:4:4 and the music inside the file.
+
+### Fixed
+
+* **Demos play in colour from the first frame.** After another session
+  (a match, a film set or a demo that ended), demos stayed black and white:
+  the start of a demo dropped the backlog of server commands that sets the
+  map's look, and the end-of-match look of the previous session stayed.
+* **Switching to a demo of another map no longer crashes the game.** The
+  game kept the old map loaded and ran the new demo on it. IW4Iris now
+  reads the demo's map first: a demo of the same map restarts in place, a
+  demo of another map goes through the main menu.
+* Every backward seek left the demo file open (one file handle per seek).
+* **Forward seeks are quick** (a jump to 4:35 takes under 2 s) and no
+  longer stutter; recordings no longer set `com_maxfps` (it could stay at
+  0 in the config when the game closed during a recording).
+* The timeline shrinks to a shorter demo when it is still the length the
+  previous demo gave it (it stayed at the longest demo opened).
+* A crash when loading a demo recreated the game window (the editor's
+  input and drawing were restarted in the wrong order).
+* Motion tracks name the map as `mp_quarry`, not with its file path.
 
 ### Changed
 

@@ -58,6 +58,8 @@ targets:static_library ("iw4iris-core",
   export =
   {
     includedirs = {"core/include", "stb", "../json/single_include"},
-    defines     = {"IW4IRIS_IW4X_REVISION=\"" .. iw4x_revision .. "\""}
+    defines     = {"IW4IRIS_IW4X_REVISION=\"" .. iw4x_revision .. "\""},
+    -- Windows' Media Foundation, for the built-in MP4 writer of the client.
+    links       = {"mfplat", "mfreadwrite", "mfuuid"}
   }
 })

@@ -197,7 +197,7 @@ What setup did:
   space, and saves a support report (without your home folder or account
   name).
 
-### Step 4: FFmpeg (optional, for video formats)
+### Step 4: FFmpeg (optional, for H.265, ProRes, FFV1 and MP4 with sound)
 
 1. In the launcher, open **FFmpeg**. It shows whether an `ffmpeg.exe` was
    found (on `PATH` or in `<environment>\iw4iris\ffmpeg\`).
@@ -719,11 +719,11 @@ A control whose engine setting does not exist in your game says so;
 
 | Setting | Notes |
 | --- | --- |
-| **Format** | PNG / JPEG sequence (built in, or through FFmpeg), H.264, H.265, ProRes 422, 422 HQ, 4444, 4444 XQ, FFV1 lossless |
+| **Format** | PNG / JPEG sequence (built in, or through FFmpeg), H.264 MP4 (built in, or through FFmpeg), H.265, ProRes 422, 422 HQ, 4444, 4444 XQ, FFV1 lossless |
 | **Frame rate** | 23.976, 24, 25, 29.97, 30, 50, 59.94, 60, 120, 240 or custom |
 | **Resolution** | the game's resolution; set it in the game options before recording |
 | **Range** | in / out points, the whole timeline, or custom |
-| **Quality** | CRF and preset for H.264 / H.265, 4:4:4 chroma, JPEG quality |
+| **Quality** | *Quality (CRF)* and preset for H.264 / H.265, 4:4:4 chroma (FFmpeg), JPEG quality |
 | **Output** | folder (default `iw4iris\recordings\`) and name pattern: `{project}`, `{camera}`, `{pass}`, `{date}`, `{fps}`, `{w}`, `{h}` |
 | **Advanced** | frame queue (memory vs speed), warm-up frames, FFmpeg path |
 
@@ -744,6 +744,14 @@ is behind, so the output is exactly timed even on slow machines.
 The panel shows the frame count, a disk-space estimate and any problems
 before you start. Each recording writes a `.capture.json` report (frames,
 latency, sync check, clock drift) and, for FFmpeg formats, a `.ffmpeg.log`.
+
+**MP4 without FFmpeg.** H.264 is written by Windows' own encoder when
+*Encode with FFmpeg* is not ticked: an `.mp4` (4:2:0, High profile) whose
+bitrate follows *Quality (CRF)* (the tooltip shows the Mbit/s). It has no
+sound: the music is written next to it as a `.wav`. Tick *Encode with
+FFmpeg* for x264's preset, 4:4:4 colour and the music inside the file. If
+Windows has no H.264 encoder (some "N" editions without the Media Feature
+Pack), the recording says so and FFmpeg is the way around it.
 
 The **Render Queue** records several jobs one after another, each with its
 own settings and camera.

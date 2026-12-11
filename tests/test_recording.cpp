@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <cstdlib>
 #include <numeric>
 
 #include "iris/recording.hpp"
@@ -60,6 +62,97 @@ TEST_CASE("recording: validation errors")
     s.customStart = 3;
     s.customEnd = 1;
     CHECK(HasErrors(ValidateRecording(s, 1920, 1080, true)));
+}
+
+TEST_CASE("recording: H.264 MP4 is written without FFmpeg, 4:2:0 only")
+{
+    CHECK(HasBuiltinEncoder(OutputFormat::H264));
+    CHECK(HasBuiltinEncoder(OutputFormat::PngSequence));
+    CHECK(!HasBuiltinEncoder(OutputFormat::H265));
+    CHECK(!HasBuiltinEncoder(OutputFormat::ProRes422));
+
+    RecordingSettings s;
+    s.format = OutputFormat::H264;
+    CHECK(!HasErrors(ValidateRecording(s, 1920, 1080, false)));
+    // FFmpeg asked for but missing, or 4:4:4 (FFmpeg only): errors.
+    s.useFfmpeg = true;
+    CHECK(HasMessage(ValidateRecording(s, 1920, 1080, false), "FFmpeg"));
+    CHECK(!HasErrors(ValidateRecording(s, 1920, 1080, true)));
+    s.useFfmpeg = false;
+    s.chroma444 = true;
+    CHECK(HasMessage(ValidateRecording(s, 1920, 1080, true), "4:4:4"));
+    s.useFfmpeg = true;
+    CHECK(!HasErrors(ValidateRecording(s, 1920, 1080, true)));
+}
+
+TEST_CASE("recording: the built-in MP4 bitrate follows the CRF")
+{
+    const FrameRate fps60{60, 1};
+    const auto crf16 = BuiltinH264Bitrate(1920, 1080, fps60, 16);
+    CHECK(crf16 > 30000000u);
+    CHECK(crf16 < 60000000u);
+    // Six CRF steps halve it; lower CRF is more.
+    const auto crf22 = BuiltinH264Bitrate(1920, 1080, fps60, 22);
+    CHECK_NEAR(static_cast<double>(crf16) / crf22, 2.0, 0.01);
+    CHECK(BuiltinH264Bitrate(1920, 1080, fps60, 10) > crf16);
+    // More pixels or frames, more bits; clamped at both ends.
+    CHECK(BuiltinH264Bitrate(1920, 1080, {30, 1}, 16) < crf16);
+    CHECK(BuiltinH264Bitrate(3840, 2160, fps60, 0) == 160000000u);
+    CHECK(BuiltinH264Bitrate(320, 240, {24, 1}, 51) == 2000000u);
+    CHECK(BuiltinH264Bitrate(0, 0, {0, 0}, 16) == 2000000u);
+}
+
+namespace
+{
+    // One colour converted on a 2x2 frame: {Y, Cb, Cr}.
+    std::array<int, 3> Nv12Of(std::uint8_t r, std::uint8_t g, std::uint8_t b)
+    {
+        std::vector<std::uint8_t> bgra;
+        for (int i = 0; i < 4; ++i)
+            bgra.insert(bgra.end(), {b, g, r, 255});
+        std::vector<std::uint8_t> nv12(6, 0);
+        BgraToNv12(bgra.data(), 2, 2, nv12.data());
+        CHECK(nv12[0] == nv12[1]);
+        CHECK(nv12[0] == nv12[3]);
+        return {nv12[0], nv12[4], nv12[5]};
+    }
+}
+
+TEST_CASE("recording: BGRA to NV12 uses BT.709 limited range")
+{
+    // Reference values: Y = 16 + 219 Y', Cb/Cr = 128 + 224 (B - Y') / 1.8556 and (R - Y') / 1.5748.
+    const auto near = [](const std::array<int, 3>& got, std::array<int, 3> want) {
+        for (int i = 0; i < 3; ++i)
+            CHECK(std::abs(got[i] - want[i]) <= 1);
+    };
+    near(Nv12Of(0, 0, 0), {16, 128, 128});
+    near(Nv12Of(255, 255, 255), {235, 128, 128});
+    near(Nv12Of(128, 128, 128), {126, 128, 128});
+    near(Nv12Of(255, 0, 0), {63, 102, 240});
+    near(Nv12Of(0, 255, 0), {173, 42, 26});
+    near(Nv12Of(0, 0, 255), {32, 240, 118});
+    // Grey stays exactly neutral.
+    for (int v : {0, 1, 64, 200, 255})
+    {
+        const auto g = Nv12Of(static_cast<std::uint8_t>(v), static_cast<std::uint8_t>(v), static_cast<std::uint8_t>(v));
+        CHECK(g[1] == 128);
+        CHECK(g[2] == 128);
+    }
+
+    // Planes: luma per pixel, chroma from the average of each 2x2 block.
+    const int w = 4, h = 2;
+    std::vector<std::uint8_t> bgra(static_cast<std::size_t>(w * h * 4), 0);
+    for (int y = 0; y < h; ++y)
+        for (int x = 2; x < 4; ++x)
+            bgra[static_cast<std::size_t>((y * w + x) * 4 + 2)] = 255;  // right block red
+    std::vector<std::uint8_t> nv12(static_cast<std::size_t>(w * h * 3 / 2), 0);
+    BgraToNv12(bgra.data(), w, h, nv12.data());
+    CHECK(nv12[0] == 16);
+    CHECK(std::abs(nv12[2] - 63) <= 1);
+    CHECK(nv12[8] == 128);   // left block Cb, Cr
+    CHECK(nv12[9] == 128);
+    CHECK(std::abs(nv12[10] - 102) <= 1);  // right block Cb, Cr
+    CHECK(std::abs(nv12[11] - 240) <= 1);
 }
 
 TEST_CASE("recording: ffmpeg arguments per format")

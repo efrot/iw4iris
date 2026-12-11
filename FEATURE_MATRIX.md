@@ -86,7 +86,7 @@ the game yet, whatever its state.
 | Viewport gizmo for scene objects (move along X / Y / Z, rotate, size; Ctrl snaps) | Implemented | camera keys are still moved with "update from view" and the inspector |
 | Multitrack timeline: keys, box select, drag, snap, zoom, pan, markers, cuts, speed | Windows-built | |
 | Timeline navigation: scrub on ruler or empty rows, magnet (Alt: off), typed times, in/out bar, overview scroll bar, row scrolling, follow, edit-point stepping | Windows-built | arithmetic unit-tested (`iris/timeline_view`) |
-| Timeline fits a loaded demo's length | Windows-built | `FitTimelineToSource` unit-tested |
+| Timeline fits a loaded demo's length (grows; shrinks to a shorter demo while the timeline is as the last fit left it) | Windows-built | `FitTimelineToSource` unit-tested |
 | Free view (navigation camera) separate from the shot; camera from view; move camera to view | Windows-built | flying never changes the project's cameras |
 | Command palette (Ctrl+K) | Windows-built | fuzzy matching unit-tested |
 | Start screen | Windows-built | |
@@ -108,6 +108,7 @@ the game yet, whatever its state.
 | Kill / event markers from demo data | Windows-built | the Moments panel and the timeline's kill ticks (above) |
 | Recording: PNG / JPEG sequences (built-in) | Implemented | |
 | Recording: H.264, H.265, ProRes 422 / HQ / 4444 / 4444 XQ, FFV1 (FFmpeg) | Implemented | needs FFmpeg |
+| Recording: H.264 MP4 without FFmpeg (Windows' software H.264 encoder through Media Foundation; 4:2:0; bitrate from the CRF; music as a WAV next to it) | Windows-built | NV12 conversion (BT.709 limited range), bitrate and validation unit-tested; never recorded in the game yet (docs/TESTING.md §7a) |
 | Deterministic offline clock | Experimental | self-verified before every capture |
 | Frame-sync calibration | Implemented | |
 | Render queue | Implemented | |
